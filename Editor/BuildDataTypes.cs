@@ -1,8 +1,14 @@
-using System;
 using UnityEditor;
 
 namespace MultiPlatformBuilder
 {
+    // Most platforms build to a single executable, WebGL builds to a folder that Unity
+    // fills with its own layout, so the output path is resolved differently for each.
+    public enum BuildOutputKind
+    {
+        EXECUTABLE_FILE, FOLDER
+    }
+
     public class BuildPlatformDefinition
     {
 
@@ -10,18 +16,24 @@ namespace MultiPlatformBuilder
         private readonly BuildTargetGroup _group;
         private readonly string _friendlyName;
         private readonly string _extension;
+        private readonly BuildOutputKind _outputKind;
+        private readonly bool _requiresPlatformSwitch;
 
         public BuildTarget Target => _target;
         public BuildTargetGroup Group => _group;
         public string FriendlyName => _friendlyName;
         public string Extension => _extension;
+        public BuildOutputKind OutputKind => _outputKind;
+        public bool RequiresPlatformSwitch => _requiresPlatformSwitch;
 
-        public BuildPlatformDefinition(BuildTarget target, BuildTargetGroup group, string friendlyName, string extension)
+        public BuildPlatformDefinition(BuildTarget target, BuildTargetGroup group, string friendlyName, string extension, BuildOutputKind outputKind, bool requiresPlatformSwitch)
         {
             _target = target;
             _group = group;
             _friendlyName = friendlyName;
             _extension = extension;
+            _outputKind = outputKind;
+            _requiresPlatformSwitch = requiresPlatformSwitch;
         }
     }
 
@@ -47,45 +59,27 @@ namespace MultiPlatformBuilder
             new BuildTemplateContext(PlayerSettings.bundleVersion.Replace('.', '_'), PlayerSettings.productName, platformToken);
     }
 
-    public class BuildResultEntry
-    {
-
-        private readonly string _platformName;
-        private readonly bool _succeeded;
-        private readonly string _outputPath;
-        private readonly ulong _totalSizeBytes;
-        private readonly TimeSpan _duration;
-        private readonly string _message;
-        private readonly BuildReportPlatformEntry _report;
-
-        public string PlatformName => _platformName;
-        public bool Succeeded => _succeeded;
-        public string OutputPath => _outputPath;
-        public ulong TotalSizeBytes => _totalSizeBytes;
-        public TimeSpan Duration => _duration;
-        public string Message => _message;
-        public BuildReportPlatformEntry Report => _report;
-
-        public BuildResultEntry(string platformName, bool succeeded, string outputPath, ulong totalSizeBytes, TimeSpan duration, string message, BuildReportPlatformEntry report)
-        {
-            _platformName = platformName;
-            _succeeded = succeeded;
-            _outputPath = outputPath;
-            _totalSizeBytes = totalSizeBytes;
-            _duration = duration;
-            _message = message;
-            _report = report;
-        }
-    }
-
     public static class BuildPlatformCatalog
     {
 
-        public static readonly BuildPlatformDefinition[] STANDALONE_PLATFORMS = new BuildPlatformDefinition[]
+        // WebGL is flagged as needing a platform switch because its scripting symbols and
+        // asset formats differ too much for a cross target build to produce a working player.
+        public static readonly BuildPlatformDefinition[] PLATFORMS = new BuildPlatformDefinition[]
         {
-            new BuildPlatformDefinition(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "Windows", ".exe"),
-            new BuildPlatformDefinition(BuildTarget.StandaloneLinux64, BuildTargetGroup.Standalone, "Linux", ".x86_64"),
-            new BuildPlatformDefinition(BuildTarget.StandaloneOSX, BuildTargetGroup.Standalone, "macOS", ".app")
+            new BuildPlatformDefinition(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "Windows", ".exe", BuildOutputKind.EXECUTABLE_FILE, false),
+            new BuildPlatformDefinition(BuildTarget.StandaloneLinux64, BuildTargetGroup.Standalone, "Linux", ".x86_64", BuildOutputKind.EXECUTABLE_FILE, false),
+            new BuildPlatformDefinition(BuildTarget.StandaloneOSX, BuildTargetGroup.Standalone, "macOS", ".app", BuildOutputKind.EXECUTABLE_FILE, false),
+            new BuildPlatformDefinition(BuildTarget.WebGL, BuildTargetGroup.WebGL, "WebGL", string.Empty, BuildOutputKind.FOLDER, true)
         };
+
+        public static BuildPlatformDefinition Find(BuildTarget target)
+        {
+            foreach (BuildPlatformDefinition platform in PLATFORMS)
+                if (platform.Target == target) return platform;
+
+            return null;
+        }
+
+        public static string FriendlyName(BuildTarget target) => Find(target)?.FriendlyName ?? target.ToString();
     }
 }

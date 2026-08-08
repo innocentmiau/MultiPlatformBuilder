@@ -407,7 +407,12 @@ namespace MultiPlatformBuilder
             if (!platform.Succeeded)
                 EditorGUILayout.HelpBox($"This build failed ({platform.Message}), so it has no asset breakdown.", MessageType.Warning);
 
-            EditorGUILayout.LabelField($"{platform.PlatformName} - {BuildSizeUtility.FormatSize(platform.TotalSizeBytes)} total, {BuildSizeUtility.FormatSize(platform.AssetSizeBytes)} in {platform.Assets.Count} assets, built in {platform.BuildSeconds:F1}s", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"{platform.PlatformName} - {BuildSizeUtility.FormatSize(platform.TotalSizeBytes)} total, built in {platform.BuildSeconds:F1}s", EditorStyles.boldLabel);
+
+            // Assets are usually a small slice of a build, the rest is the engine runtime and
+            // compiled code. Saying so stops the asset total from reading as a wrong number.
+            long engineBytes = Math.Max(0L, platform.TotalSizeBytes - platform.AssetSizeBytes);
+            EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(platform.AssetSizeBytes)} in {platform.Assets.Count} assets (listed below)  +  {BuildSizeUtility.FormatSize(engineBytes)} engine runtime and compiled code (not itemised)", EditorStyles.miniLabel);
             EditorGUILayout.LabelField(platform.OutputPath, EditorStyles.miniLabel);
 
             EditorGUILayout.BeginHorizontal();

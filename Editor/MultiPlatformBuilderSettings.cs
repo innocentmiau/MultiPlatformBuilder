@@ -18,6 +18,8 @@ namespace MultiPlatformBuilder
         [SerializeField] private bool abortOnFailure = true;
         [SerializeField] private bool revealWhenDone = false;
         [SerializeField] private bool openReportWhenDone = false;
+        [SerializeField] private bool switchPlatformPerBuild = false;
+        [SerializeField] private bool restoreActiveTargetWhenDone = true;
         [SerializeField] private List<BuildTarget> selectedTargets = new List<BuildTarget>();
 
         public string BuildsRoot { get => buildsRoot; set => buildsRoot = value; }
@@ -30,6 +32,8 @@ namespace MultiPlatformBuilder
         public bool AbortOnFailure { get => abortOnFailure; set => abortOnFailure = value; }
         public bool RevealWhenDone { get => revealWhenDone; set => revealWhenDone = value; }
         public bool OpenReportWhenDone { get => openReportWhenDone; set => openReportWhenDone = value; }
+        public bool SwitchPlatformPerBuild { get => switchPlatformPerBuild; set => switchPlatformPerBuild = value; }
+        public bool RestoreActiveTargetWhenDone { get => restoreActiveTargetWhenDone; set => restoreActiveTargetWhenDone = value; }
 
         public bool IsSelected(BuildTarget target) => selectedTargets.Contains(target);
 

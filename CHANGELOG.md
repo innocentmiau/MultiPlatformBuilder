@@ -5,6 +5,36 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-08-08
+
+### Added
+
+- **Switch platform per build (slower, accurate)** option. The editor is switched to each platform before building it, so every build is compiled with the scripting symbols of the platform it is actually for.
+- **WebGL** support, shown in the platform list only while the switch option is on.
+- **Switch back to \<platform\> when done** sub option, on by default, which returns the editor to the platform you started on.
+- A **?** next to the switch option explaining why it exists and what it costs.
+- The build queue now survives the domain reloads that platform switching causes, and keeps running even if the builder window is closed.
+- **Cancel Remaining Builds** while a sequence is running.
+
+### Changed
+
+- The platform you are already on is built first, so a switching run performs one switch fewer.
+- Folder output platforms such as WebGL build into the platform folder directly, with no executable name appended.
+- Build results are kept for the session rather than only in the open window.
+
+### Removed
+
+- `BuildResultEntry`. `BuildRunner.BuildPlatform` now returns `BuildReportPlatformEntry`, which already carried the same data.
+- `BuildPlatformCatalog.STANDALONE_PLATFORMS`, replaced by `BuildPlatformCatalog.PLATFORMS` now that the catalog is not standalone only.
+
+### Fixed
+
+- Cross platform builds no longer silently compile the wrong platform branches when the switch option is on. With it off the old behaviour and its caveat remain.
+- The builder window no longer reparses the whole build report every repaint. Results are kept as small summaries, the full per platform reports live in a separate slot the UI never reads.
+- Cancelling a run now still saves a report for the platforms that already finished.
+- The platform summary in the report spells out how much of the build is assets and how much is engine runtime and compiled code, instead of showing an asset total that looked far too small next to the build total.
+- Reports are written without a UTF-8 byte order mark so external tools can read them directly.
+
 ## [1.2.0] - 2026-08-08
 
 ### Added

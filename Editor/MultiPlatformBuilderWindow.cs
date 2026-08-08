@@ -1,7 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -14,8 +11,16 @@ namespace MultiPlatformBuilder
         private const float INCREASE_BUTTON_WIDTH = 150f;
         private const float REVEAL_BUTTON_WIDTH = 60f;
         private const float BUILD_BUTTON_HEIGHT = 30f;
+        private const float SWITCH_TOGGLE_WIDTH = 280f;
+        private const float HELP_ICON_WIDTH = 16f;
 
-        private readonly List<BuildResultEntry> _results = new List<BuildResultEntry>();
+        private const string SWITCH_EXPLANATION =
+            "Unity only defines the scripting symbols of the platform the editor is currently set to, and building another platform does not change them.\n\n" +
+            "That means a Windows build made while the editor is on Linux is compiled with UNITY_STANDALONE_LINUX defined and UNITY_STANDALONE_WIN missing, so any platform specific code takes the wrong branch.\n\n" +
+            "With this on, the editor is switched to each platform before building it, so every build gets the code meant for it. The platform you are already on is built first, and switching only starts after that.\n\n" +
+            "The cost is time. Every switch recompiles scripts and reimports assets for that platform, which can take several minutes the first time. Unity caches the imported assets per platform, so later builds are much faster.\n\n" +
+            "WebGL only appears in the platform list when this is on, because a WebGL build made without switching is always broken.";
+
         private Vector2 _scrollPosition;
 
         [MenuItem("Tools/Build/Multi-Platform Builder")]
@@ -25,23 +30,31 @@ namespace MultiPlatformBuilder
             window.minSize = new Vector2(440f, 480f);
         }
 
+        private void OnEnable() => BuildSequenceRunner.Changed += Repaint;
+
+        private void OnDisable() => BuildSequenceRunner.Changed -= Repaint;
+
         private void OnGUI()
         {
             MultiPlatformBuilderSettings settings = MultiPlatformBuilderSettings.instance;
             _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
 
-            EditorGUI.BeginChangeCheck();
-            DrawPlatformSection(settings);
-            EditorGUILayout.Space();
-            DrawOutputSection(settings);
-            EditorGUILayout.Space();
-            DrawOptionsSection(settings);
-            if (EditorGUI.EndChangeCheck()) settings.SaveSettings();
+            using (new EditorGUI.DisabledScope(BuildSequenceRunner.IsRunning))
+            {
+                EditorGUI.BeginChangeCheck();
+                DrawPlatformSection(settings);
+                EditorGUILayout.Space();
+                DrawOutputSection(settings);
+                EditorGUILayout.Space();
+                DrawOptionsSection(settings);
+                if (EditorGUI.EndChangeCheck()) settings.SaveSettings();
 
-            EditorGUILayout.Space();
-            DrawVersionSection();
-            EditorGUILayout.Space();
-            DrawPreviewSection(settings);
+                EditorGUILayout.Space();
+                DrawVersionSection();
+                EditorGUILayout.Space();
+                DrawPreviewSection(settings);
+            }
+
             EditorGUILayout.Space();
             DrawBuildSection(settings);
             EditorGUILayout.Space();
@@ -54,8 +67,12 @@ namespace MultiPlatformBuilder
         {
             EditorGUILayout.LabelField("Platforms", EditorStyles.boldLabel);
 
-            foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.STANDALONE_PLATFORMS)
+            foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.PLATFORMS)
             {
+                // Platforms that cannot survive a cross target build are hidden outright
+                // rather than offered in a state that would produce a broken player.
+                if (platform.RequiresPlatformSwitch && !settings.SwitchPlatformPerBuild) continue;
+
                 bool supported = BuildRunner.IsSupported(platform);
                 using (new EditorGUI.DisabledScope(!supported))
                 {
@@ -65,6 +82,9 @@ namespace MultiPlatformBuilder
                     if (toggled != selected) settings.SetSelected(platform.Target, toggled);
                 }
             }
+
+            if (!settings.SwitchPlatformPerBuild)
+                EditorGUILayout.LabelField("Turn on Switch platform per build to also build WebGL.", EditorStyles.miniLabel);
         }
 
         private static void DrawOutputSection(MultiPlatformBuilderSettings settings)
@@ -91,6 +111,24 @@ namespace MultiPlatformBuilder
             settings.AbortOnFailure = EditorGUILayout.Toggle("Abort On Failure", settings.AbortOnFailure);
             settings.RevealWhenDone = EditorGUILayout.Toggle("Reveal When Done", settings.RevealWhenDone);
             settings.OpenReportWhenDone = EditorGUILayout.Toggle(new GUIContent("Open Report When Done", $"Opens the Build Report window after building. The report is saved after every build either way, the last {BuildReportStorage.MAX_STORED_BUILDS} are kept."), settings.OpenReportWhenDone);
+
+            DrawSwitchPlatformOption(settings);
+        }
+
+        private static void DrawSwitchPlatformOption(MultiPlatformBuilderSettings settings)
+        {
+            EditorGUILayout.BeginHorizontal();
+            settings.SwitchPlatformPerBuild = EditorGUILayout.ToggleLeft("Switch platform per build (slower, accurate)", settings.SwitchPlatformPerBuild, GUILayout.Width(SWITCH_TOGGLE_WIDTH));
+            GUILayout.Label(new GUIContent("?", SWITCH_EXPLANATION), EditorStyles.miniButton, GUILayout.Width(HELP_ICON_WIDTH));
+            GUILayout.FlexibleSpace();
+            EditorGUILayout.EndHorizontal();
+
+            if (!settings.SwitchPlatformPerBuild) return;
+
+            string activeName = BuildPlatformCatalog.FriendlyName(EditorUserBuildSettings.activeBuildTarget);
+            EditorGUI.indentLevel++;
+            settings.RestoreActiveTargetWhenDone = EditorGUILayout.ToggleLeft(new GUIContent($"Switch back to {activeName} when done", $"Puts the editor back on {activeName} after the last build, so you carry on where you left off. Costs one more switch and reimport."), settings.RestoreActiveTargetWhenDone);
+            EditorGUI.indentLevel--;
         }
 
         private static void DrawVersionSection()
@@ -135,96 +173,52 @@ namespace MultiPlatformBuilder
 
         private void DrawBuildSection(MultiPlatformBuilderSettings settings)
         {
+            if (BuildSequenceRunner.IsRunning)
+            {
+                DrawRunningSection();
+                return;
+            }
+
             bool hasScenes = BuildRunner.EnabledScenePaths().Length > 0;
             if (!hasScenes) EditorGUILayout.HelpBox("No enabled scenes in Build Settings. Add scenes before building.", MessageType.Warning);
 
             List<BuildPlatformDefinition> selected = SelectedPlatforms(settings);
+            if (settings.SwitchPlatformPerBuild && selected.Count > 0)
+                EditorGUILayout.HelpBox("Each platform switch recompiles scripts and reimports assets, so this run can take a while. The editor stays open the whole time.", MessageType.Info);
+
             using (new EditorGUI.DisabledScope(!hasScenes || selected.Count == 0))
             {
-                // Deferred so the build does not run inside the OnGUI callstack.
+                // Deferred so the sequence does not start inside the OnGUI callstack.
                 if (GUILayout.Button("Build Selected", GUILayout.Height(BUILD_BUTTON_HEIGHT)))
-                    EditorApplication.delayCall += RunSelectedBuilds;
+                    EditorApplication.delayCall += () => BuildSequenceRunner.Start(SelectedPlatforms(MultiPlatformBuilderSettings.instance), MultiPlatformBuilderSettings.instance);
             }
 
             if (GUILayout.Button("Open Build Report")) BuildReportWindow.Open();
         }
 
-        private void DrawResultsSection()
+        private static void DrawRunningSection()
         {
-            if (_results.Count == 0) return;
+            EditorGUILayout.HelpBox($"Build in progress: {BuildSequenceRunner.CurrentStepLabel()}.\nThe editor may recompile and reload between platforms, that is expected.", MessageType.Info);
+
+            if (GUILayout.Button("Cancel Remaining Builds", GUILayout.Height(BUILD_BUTTON_HEIGHT))) BuildSequenceRunner.Cancel();
+        }
+
+        private static void DrawResultsSection()
+        {
+            List<BuildResultSummary> results = BuildSequenceRunner.LastResults();
+            if (results.Count == 0) return;
 
             EditorGUILayout.LabelField("Results", EditorStyles.boldLabel);
 
-            foreach (BuildResultEntry entry in _results)
+            foreach (BuildResultSummary entry in results)
             {
                 EditorGUILayout.BeginHorizontal();
                 string status = entry.Succeeded ? "Success" : $"Failed ({entry.Message})";
-                EditorGUILayout.LabelField($"{entry.PlatformName}: {status} | {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)} | {entry.Duration.TotalSeconds:F1}s");
+                EditorGUILayout.LabelField($"{entry.PlatformName}: {status} | {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)} | {entry.BuildSeconds:F1}s");
                 if (GUILayout.Button("Reveal", GUILayout.Width(REVEAL_BUTTON_WIDTH))) EditorUtility.RevealInFinder(entry.OutputPath);
                 EditorGUILayout.EndHorizontal();
                 EditorGUILayout.LabelField(entry.OutputPath, EditorStyles.miniLabel);
             }
-        }
-
-        private void RunSelectedBuilds()
-        {
-            MultiPlatformBuilderSettings settings = MultiPlatformBuilderSettings.instance;
-            List<BuildPlatformDefinition> selected = SelectedPlatforms(settings);
-            if (selected.Count == 0) return;
-
-            _results.Clear();
-
-            try
-            {
-                for (int i = 0; i < selected.Count; i++)
-                {
-                    BuildPlatformDefinition platform = selected[i];
-                    EditorUtility.DisplayProgressBar("Multi-Platform Builder", $"Building {platform.FriendlyName} ({i + 1}/{selected.Count})", (float)i / selected.Count);
-
-                    string outputPath = BuildPathResolver.ResolveOutputPath(settings, platform);
-                    BuildResultEntry result = BuildRunner.BuildPlatform(settings, platform, outputPath);
-                    _results.Add(result);
-
-                    if (!result.Succeeded && settings.AbortOnFailure) break;
-                }
-            }
-            finally
-            {
-                EditorUtility.ClearProgressBar();
-            }
-
-            string recordId = SaveBuildReport();
-
-            if (settings.RevealWhenDone) RevealParentFolder();
-            if (settings.OpenReportWhenDone) BuildReportWindow.Open(recordId);
-            Repaint();
-        }
-
-        // Written after every run regardless of the toggle, so a report is always there to
-        // open later even when the window was closed in between.
-        private string SaveBuildReport()
-        {
-            List<BuildReportPlatformEntry> platforms = new List<BuildReportPlatformEntry>();
-            foreach (BuildResultEntry entry in _results)
-                platforms.Add(entry.Report);
-
-            if (platforms.Count == 0) return null;
-
-            string recordId = BuildReportStorage.NewRecordId();
-            BuildReportRecord record = new BuildReportRecord(recordId, DateTime.UtcNow.Ticks, PlayerSettings.productName, PlayerSettings.bundleVersion, platforms);
-            BuildReportStorage.Save(record);
-
-            return recordId;
-        }
-
-        private void RevealParentFolder()
-        {
-            string outputPath = _results.FirstOrDefault(entry => entry.Succeeded)?.OutputPath;
-            if (string.IsNullOrEmpty(outputPath)) return;
-
-            // Opens the shared Build_version folder that contains every per platform folder.
-            string parentFolder = Path.GetDirectoryName(Path.GetDirectoryName(outputPath));
-            if (!string.IsNullOrEmpty(parentFolder)) EditorUtility.OpenWithDefaultApp(parentFolder);
         }
 
         private static void BrowseForRoot(MultiPlatformBuilderSettings settings)
@@ -252,9 +246,12 @@ namespace MultiPlatformBuilder
         {
             List<BuildPlatformDefinition> selected = new List<BuildPlatformDefinition>();
 
-            foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.STANDALONE_PLATFORMS)
-                if (settings.IsSelected(platform.Target) && BuildRunner.IsSupported(platform))
-                    selected.Add(platform);
+            foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.PLATFORMS)
+            {
+                if (platform.RequiresPlatformSwitch && !settings.SwitchPlatformPerBuild) continue;
+
+                if (settings.IsSelected(platform.Target) && BuildRunner.IsSupported(platform)) selected.Add(platform);
+            }
 
             return selected;
         }

@@ -18,6 +18,10 @@ namespace MultiPlatformBuilder
         private const string RECORD_EXTENSION = ".json";
         private const string ID_TIMESTAMP_FORMAT = "yyyyMMdd_HHmmss";
 
+        // No byte order mark, the reports are plain JSON and external tooling should not have
+        // to strip one to read them.
+        private static readonly UTF8Encoding FILE_ENCODING = new UTF8Encoding(false);
+
         public static string ReportsPath => Path.Combine(BuildPathResolver.ProjectRoot, REPORTS_FOLDER).Replace('\\', '/');
 
         private static string IndexPath => Path.Combine(ReportsPath, INDEX_FILE_NAME).Replace('\\', '/');
@@ -29,7 +33,7 @@ namespace MultiPlatformBuilder
             try
             {
                 Directory.CreateDirectory(ReportsPath);
-                File.WriteAllText(RecordPath(record.Id), JsonUtility.ToJson(record), Encoding.UTF8);
+                File.WriteAllText(RecordPath(record.Id), JsonUtility.ToJson(record), FILE_ENCODING);
 
                 BuildReportIndex index = LoadIndex();
                 index.Entries.RemoveAll(entry => entry.Id == record.Id);
@@ -37,7 +41,7 @@ namespace MultiPlatformBuilder
                 index.Entries.Sort((left, right) => right.TimestampUtcTicks.CompareTo(left.TimestampUtcTicks));
 
                 PruneToLimit(index);
-                File.WriteAllText(IndexPath, JsonUtility.ToJson(index, true), Encoding.UTF8);
+                File.WriteAllText(IndexPath, JsonUtility.ToJson(index, true), FILE_ENCODING);
             }
             catch (Exception exception)
             {

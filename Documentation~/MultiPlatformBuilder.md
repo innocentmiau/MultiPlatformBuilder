@@ -15,8 +15,9 @@ Builds/
 
 ## How it works
 
-The window lists the standalone platforms (Windows, Linux, macOS) and only
-enables the ones whose build module is installed. Selected platforms are built
+The window lists Windows, Linux, macOS and WebGL, and only enables the ones
+whose build module is installed. WebGL is shown only when Switch platform per
+build is on, see below. Selected platforms are built
 one after another with the scenes enabled in Build Settings. The output paths
 are resolved from three templates (parent folder, platform folder, executable
 name) that support the `%VERSION%`, `%PLATFORM%` and `%PRODUCT%` placeholders.
@@ -30,7 +31,7 @@ Settings are saved per project in `ProjectSettings/MultiPlatformBuilder.asset`.
    templates. The preview section shows the resolved output path per platform.
 4. (Optional) Toggle the options: development build, clean the platform folder
    before building, abort the sequence on the first failure, reveal the output
-   folder when done, open the build report when done.
+   folder when done, open the build report when done, switch platform per build.
 5. (Optional) Use the version section to bump the last component of the app
    version (for example `0.1.5` to `0.1.6`).
 6. Click **Build Selected**.
@@ -41,9 +42,67 @@ Each result row shows the platform, success or failure, the total build size and
 the duration, plus the resolved output path. The **Reveal** button opens that
 build's folder in the file browser.
 
-Note: the active build target is left untouched between builds to avoid domain
-reloads, so platform specific `#if` code is compiled for the active target, not
-the target being built.
+## Switch platform per build
+
+By default the active build target is left untouched between builds to avoid
+domain reloads. That keeps a run fast, but it has a real cost: Unity defines the
+built-in scripting symbols of the **active** platform only, and building another
+platform does not change them. A Windows build made while the editor is on Linux
+is compiled with `UNITY_STANDALONE_LINUX` defined and `UNITY_STANDALONE_WIN`
+missing, so any platform specific `#if` takes the wrong branch. Assembly
+definition platform constraints are resolved the same way.
+
+For Windows against Linux this often goes unnoticed, since both define
+`UNITY_STANDALONE` and most code does not branch on the specific desktop OS. It
+matters as soon as something does, such as a Steamworks wrapper or a native
+plugin binding guarded by `UNITY_STANDALONE_WIN`.
+
+**Switch platform per build (slower, accurate)** turns that off. The editor is
+switched to each platform before it is built, so every build is compiled with
+the symbols and assets meant for it.
+
+### How a switching run behaves
+
+1. The platform you are already on is built first, which saves one switch.
+2. The editor switches to the next platform. This recompiles scripts and
+   reimports assets, and the C# domain is reloaded. The editor stays open, no
+   restart is involved.
+3. The queue picks itself back up after each reload and builds the next
+   platform, repeating until the list is done.
+4. If **Switch back to \<platform\> when done** is on, which it is by default,
+   the editor returns to the platform you started on before the report opens.
+
+The queue lives outside the builder window, so closing the window mid run does
+not strand the project on the wrong platform. **Cancel Remaining Builds** stops
+the sequence and restores your original platform.
+
+### What it costs
+
+Every switch recompiles scripts and reimports assets for the target platform,
+which can take several minutes the first time for a large project. Unity caches
+imported assets per platform, so subsequent switches are much faster as long as
+`Library` is intact. Expect `Library` to grow.
+
+### If scripts fail to compile after a switch
+
+This is the case the option exists for, so it is also where per platform code
+can fail to compile. If that happens the sequence pauses, because the queue only
+resumes once assemblies load again. Fix the compile errors and it continues on
+the next successful compile, or open the builder window and use **Cancel
+Remaining Builds** to stop and go back to your original platform.
+
+### WebGL
+
+WebGL only appears in the platform list while this option is on. WebGL differs
+from the desktop targets in scripting symbols, scripting backend and asset
+formats far too much for a cross target build to produce a working player, so
+offering it without switching would only ever produce broken builds.
+
+WebGL also builds into its platform folder directly rather than to a named
+executable, so the Executable Name template does not apply to it.
+
+Note: platform switching is not available when Unity runs in batch mode, so this
+option cannot be used from a headless command line build.
 
 ## Build report
 
@@ -90,6 +149,11 @@ tab separated values.
   built-in resources and generated data. They cannot be focused.
 - Scripts appear as small `MonoScript` entries. The real cost of code is in the
   managed assemblies, not in these rows.
+- The asset list is usually a small slice of the build. A desktop player carries
+  the engine runtime and the compiled code on top, which routinely accounts for
+  most of the total, so the summary line splits the two out. Only the asset part
+  is itemised, since that is the part you can act on by changing import settings
+  or removing content.
 
 ### Comparing builds
 

@@ -5,9 +5,11 @@ versioned, organized folder structure under `Builds/`, with **one folder per
 platform**.
 
 - Platform checkboxes that only enable platforms whose build module is installed
+- Windows, Linux, macOS and WebGL
 - Customizable folder-name templates with `%VERSION%`, `%PLATFORM%` and `%PRODUCT%` placeholders
 - Per-build results with total size and duration
 - Build report showing which assets take up space, with one tab per platform
+- Optional per-platform switching so every build gets the right platform code
 - Settings saved per project
 
 ## Requirements
@@ -27,7 +29,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.1.0
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v2.0.0
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -35,7 +37,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.1.0"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v2.0.0"
   }
 }
 ```
@@ -49,6 +51,28 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
    resolved output path for each selected platform.
 4. Click **Build Selected** and wait for the builds to finish. Each result shows
    status, size and duration, with a **Reveal** button to open the output folder.
+
+## Accurate builds and WebGL
+
+Unity only defines the scripting symbols of the platform the editor is currently
+set to, and building a different platform does not change them. A Windows build
+made while the editor is on Linux is compiled with `UNITY_STANDALONE_LINUX`
+defined and `UNITY_STANDALONE_WIN` missing, so platform specific code takes the
+wrong branch.
+
+**Switch platform per build (slower, accurate)** fixes that by switching the
+editor to each platform before building it. The platform you are already on is
+built first, and **Switch back to \<platform\> when done** returns you to it
+afterwards.
+
+WebGL only appears in the platform list while this option is on, because a
+WebGL build made without switching is always broken.
+
+The cost is time: every switch recompiles scripts and reimports assets for that
+platform, which can take several minutes the first time. Unity caches imported
+assets per platform, so later runs are much faster. The editor stays open the
+whole time, and the queue keeps going across the reloads, even if you close the
+builder window.
 
 ## Build report
 

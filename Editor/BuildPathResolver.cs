@@ -12,12 +12,23 @@ namespace MultiPlatformBuilder
 
         public static string ProjectRoot => Path.GetDirectoryName(Application.dataPath).Replace('\\', '/');
 
+        // Folder output targets build straight into the platform folder, Unity lays out its
+        // own files inside it, so there is no executable name to append.
         public static string ResolveOutputPath(MultiPlatformBuilderSettings settings, BuildPlatformDefinition platform)
+        {
+            string platformFolderPath = ResolvePlatformFolderPath(settings, platform);
+            if (platform.OutputKind == BuildOutputKind.FOLDER) return platformFolderPath;
+
+            BuildTemplateContext context = BuildTemplateContext.FromPlayerSettings(platform.FriendlyName);
+            string executableName = SanitizeSegment(ResolveTemplate(settings.ExecutableNameTemplate, context)) + platform.Extension;
+            return Path.GetFullPath(Path.Combine(platformFolderPath, executableName)).Replace('\\', '/');
+        }
+
+        public static string ResolvePlatformFolderPath(MultiPlatformBuilderSettings settings, BuildPlatformDefinition platform)
         {
             BuildTemplateContext context = BuildTemplateContext.FromPlayerSettings(platform.FriendlyName);
             string platformFolder = SanitizeSegment(ResolveTemplate(settings.PlatformFolderTemplate, context));
-            string executableName = SanitizeSegment(ResolveTemplate(settings.ExecutableNameTemplate, context)) + platform.Extension;
-            return Path.GetFullPath(Path.Combine(ResolveParentFolderPath(settings, context), platformFolder, executableName)).Replace('\\', '/');
+            return Path.GetFullPath(Path.Combine(ResolveParentFolderPath(settings, context), platformFolder)).Replace('\\', '/');
         }
 
         public static string ResolveRootPath(MultiPlatformBuilderSettings settings)
