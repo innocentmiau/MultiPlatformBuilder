@@ -20,7 +20,7 @@ namespace MultiPlatformBuilder
             if (platform.OutputKind == BuildOutputKind.FOLDER) return platformFolderPath;
 
             BuildTemplateContext context = BuildTemplateContext.FromPlayerSettings(platform.FriendlyName);
-            string executableName = SanitizeSegment(ResolveTemplate(settings.ExecutableNameTemplate, context)) + platform.Extension;
+            string executableName = SanitizeSegment(ResolveTemplate(settings.ExecutableNameTemplate, context)) + BuildPlatformCatalog.ResolveExtension(platform);
             return Path.GetFullPath(Path.Combine(platformFolderPath, executableName)).Replace('\\', '/');
         }
 

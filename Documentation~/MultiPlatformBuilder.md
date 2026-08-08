@@ -15,9 +15,9 @@ Builds/
 
 ## How it works
 
-The window lists Windows, Linux, macOS and WebGL, and only enables the ones
-whose build module is installed. WebGL is shown only when Switch platform per
-build is on, see below. Selected platforms are built
+The window lists Windows, Linux, macOS, WebGL and Android, and only enables the
+ones whose build module is installed. WebGL and Android are shown only when
+Switch platform per build is on, see below. Selected platforms are built
 one after another with the scenes enabled in Build Settings. The output paths
 are resolved from three templates (parent folder, platform folder, executable
 name) that support the `%VERSION%`, `%PLATFORM%` and `%PRODUCT%` placeholders.
@@ -91,15 +91,25 @@ resumes once assemblies load again. Fix the compile errors and it continues on
 the next successful compile, or open the builder window and use **Cancel
 Remaining Builds** to stop and go back to your original platform.
 
-### WebGL
+### WebGL and Android
 
-WebGL only appears in the platform list while this option is on. WebGL differs
-from the desktop targets in scripting symbols, scripting backend and asset
-formats far too much for a cross target build to produce a working player, so
-offering it without switching would only ever produce broken builds.
+WebGL and Android only appear in the platform list while this option is on. Both
+differ from the desktop targets in scripting symbols, scripting backend and
+asset formats far too much for a cross target build to produce a working result,
+so offering them without switching would only ever produce broken builds.
 
-WebGL also builds into its platform folder directly rather than to a named
+WebGL builds into its platform folder directly rather than to a named
 executable, so the Executable Name template does not apply to it.
+
+Android writes a single file, either an `.apk` or an `.aab`. Which one depends
+on Unity's App Bundle setting, surfaced here as **Android App Bundle (.aab)**
+when Android is selected. The output extension follows that setting whenever the
+path is resolved, because Unity refuses a build whose path does not match the
+file it is about to write.
+
+Building Android needs the Android Build Support module with its SDK, NDK and
+OpenJDK sub options installed. The Unity Hub manages those, and the platform
+checkbox stays disabled until they are there.
 
 Note: platform switching is not available when Unity runs in batch mode, so this
 option cannot be used from a headless command line build.

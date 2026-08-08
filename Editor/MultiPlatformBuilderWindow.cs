@@ -84,7 +84,7 @@ namespace MultiPlatformBuilder
             }
 
             if (!settings.SwitchPlatformPerBuild)
-                EditorGUILayout.LabelField("Turn on Switch platform per build to also build WebGL.", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField($"Turn on Switch platform per build to also build {BuildPlatformCatalog.SwitchOnlyPlatformNames()}.", EditorStyles.miniLabel);
         }
 
         private static void DrawOutputSection(MultiPlatformBuilderSettings settings)
@@ -113,6 +113,18 @@ namespace MultiPlatformBuilder
             settings.OpenReportWhenDone = EditorGUILayout.Toggle(new GUIContent("Open Report When Done", $"Opens the Build Report window after building. The report is saved after every build either way, the last {BuildReportStorage.MAX_STORED_BUILDS} are kept."), settings.OpenReportWhenDone);
 
             DrawSwitchPlatformOption(settings);
+            DrawAndroidOptions(settings);
+        }
+
+        // buildAppBundle is Unity's own setting rather than one of ours, but it decides
+        // whether the output is an .apk or an .aab, so the preview has to follow it.
+        private static void DrawAndroidOptions(MultiPlatformBuilderSettings settings)
+        {
+            if (!settings.IsSelected(BuildTarget.Android) || !settings.SwitchPlatformPerBuild) return;
+
+            EditorGUI.BeginChangeCheck();
+            bool appBundle = EditorGUILayout.Toggle(new GUIContent("Android App Bundle (.aab)", "Builds an .aab for Google Play instead of an .apk. This is Unity's own Build Settings option, changing it here changes it there too."), EditorUserBuildSettings.buildAppBundle);
+            if (EditorGUI.EndChangeCheck()) EditorUserBuildSettings.buildAppBundle = appBundle;
         }
 
         private static void DrawSwitchPlatformOption(MultiPlatformBuilderSettings settings)

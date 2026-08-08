@@ -5,6 +5,17 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-08-08
+
+### Added
+
+- **Android** support, shown in the platform list only while Switch platform per build is on, for the same reason as WebGL.
+- **Android App Bundle (.aab)** option, shown when Android is selected. It drives Unity's own Build Settings flag, so the output path always matches what Unity is about to produce.
+
+### Fixed
+
+- The output extension is resolved when the path is built rather than taken from a fixed value, so switching between .apk and .aab cannot leave the build failing on a mismatched path.
+
 ## [1.5.0] - 2026-08-08
 
 ### Added

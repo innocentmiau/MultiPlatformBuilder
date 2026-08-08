@@ -5,7 +5,7 @@ versioned, organized folder structure under `Builds/`, with **one folder per
 platform**.
 
 - Platform checkboxes that only enable platforms whose build module is installed
-- Windows, Linux, macOS and WebGL
+- Windows, Linux, macOS, WebGL and Android
 - Customizable folder-name templates with `%VERSION%`, `%PLATFORM%` and `%PRODUCT%` placeholders
 - Per-build results with total size and duration
 - Build report showing which assets take up space, with one tab per platform
@@ -31,7 +31,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.5.0
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.6.0
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -39,7 +39,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.5.0"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.6.0"
   }
 }
 ```
