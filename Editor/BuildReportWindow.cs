@@ -71,6 +71,10 @@ namespace MultiPlatformBuilder
         private Vector2 _secondaryScrollPosition;
         private GUIStyle _rightAlignedLabel;
         private FolderNode _folderRoot;
+        private List<KeyValuePair<string, long>> _roleTotals;
+        private List<string> _comparePlatformNames;
+
+        private static string[] _categoryFilterLabels;
 
         [MenuItem("Tools/Build/Build Report")]
         public static void Open() => Open(null);
@@ -92,6 +96,7 @@ namespace MultiPlatformBuilder
             _index = BuildReportStorage.LoadIndex();
             _buildLabels = BuildLabels(_index);
             _platformSizeCache.Clear();
+            _comparePlatformNames = null;
 
             int wanted = string.IsNullOrEmpty(recordId) ? 0 : _index.Entries.FindIndex(entry => entry.Id == recordId);
             _selectedBuild = Mathf.Clamp(wanted < 0 ? 0 : wanted, 0, Mathf.Max(0, _index.Entries.Count - 1));
@@ -377,23 +382,17 @@ namespace MultiPlatformBuilder
 
         private void DrawRoleTotals(BuildReportPlatformEntry platform)
         {
-            Dictionary<string, long> sizes = new Dictionary<string, long>();
+            // Grouped once per platform, not on every repaint.
+            _roleTotals ??= BuildRoleTotals(platform);
+
             long total = 0L;
-
-            foreach (BuildOutputFileEntry file in platform.OutputFiles)
-            {
-                sizes.TryGetValue(file.Role, out long size);
-                sizes[file.Role] = size + file.SizeBytes;
-                total += file.SizeBytes;
-            }
-
-            List<KeyValuePair<string, long>> ordered = new List<KeyValuePair<string, long>>(sizes);
-            ordered.Sort((left, right) => right.Value.CompareTo(left.Value));
+            foreach (KeyValuePair<string, long> pair in _roleTotals)
+                total += pair.Value;
 
             EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(total)} across {platform.OutputFiles.Count} files, grouped by role", EditorStyles.miniLabel);
 
-            long largest = ordered.Count == 0 ? 0L : ordered[0].Value;
-            foreach (KeyValuePair<string, long> pair in ordered)
+            long largest = _roleTotals.Count == 0 ? 0L : _roleTotals[0].Value;
+            foreach (KeyValuePair<string, long> pair in _roleTotals)
             {
                 EditorGUILayout.BeginHorizontal();
                 EditorGUILayout.LabelField(pair.Key, GUILayout.Width(ROLE_LABEL_WIDTH));
@@ -408,6 +407,21 @@ namespace MultiPlatformBuilder
             }
 
             EditorGUILayout.Space();
+        }
+
+        private static List<KeyValuePair<string, long>> BuildRoleTotals(BuildReportPlatformEntry platform)
+        {
+            Dictionary<string, long> sizes = new Dictionary<string, long>();
+
+            foreach (BuildOutputFileEntry file in platform.OutputFiles)
+            {
+                sizes.TryGetValue(file.Role, out long size);
+                sizes[file.Role] = size + file.SizeBytes;
+            }
+
+            List<KeyValuePair<string, long>> ordered = new List<KeyValuePair<string, long>>(sizes);
+            ordered.Sort((left, right) => right.Value.CompareTo(left.Value));
+            return ordered;
         }
 
         // Answers where the build time went, which matters most for the slow targets.
@@ -470,6 +484,7 @@ namespace MultiPlatformBuilder
             }
 
             if (GUILayout.Button("Refresh", EditorStyles.toolbarButton)) Reload(_record?.Id);
+            if (GUILayout.Button("Clear", EditorStyles.toolbarButton)) ClearStoredReports();
 
             GUILayout.FlexibleSpace();
 
@@ -487,6 +502,17 @@ namespace MultiPlatformBuilder
             EditorGUILayout.EndHorizontal();
         }
 
+        // Stored reports add up to tens of megabytes under Library, so there needs to be a
+        // way to drop them without going and finding the folder by hand.
+        private void ClearStoredReports()
+        {
+            if (!EditorUtility.DisplayDialog("Clear build reports", $"Delete all {_index.Entries.Count} stored build reports?\n\nThis only removes the reports under {BuildReportStorage.ReportsPath}, the builds themselves are untouched.", "Delete", "Cancel")) return;
+
+            BuildReportStorage.DeleteAll();
+            ClearPins();
+            Reload(null);
+        }
+
         private void ToggleCompareMode()
         {
             compareMode = !compareMode;
@@ -501,16 +527,19 @@ namespace MultiPlatformBuilder
             comparePlatform = platforms.Contains(current) ? current : (platforms.Count > 0 ? platforms[0] : string.Empty);
         }
 
+        // Built once, the category list never changes and this is read on every repaint.
         private static string[] CategoryFilterLabels()
         {
+            if (_categoryFilterLabels != null) return _categoryFilterLabels;
+
             Array categories = Enum.GetValues(typeof(BuildAssetCategory));
-            string[] labels = new string[categories.Length + 1];
-            labels[0] = "All Types";
+            _categoryFilterLabels = new string[categories.Length + 1];
+            _categoryFilterLabels[0] = "All Types";
 
             for (int i = 0; i < categories.Length; i++)
-                labels[i + 1] = BuildSizeUtility.FriendlyName((BuildAssetCategory)categories.GetValue(i));
+                _categoryFilterLabels[i + 1] = BuildSizeUtility.FriendlyName((BuildAssetCategory)categories.GetValue(i));
 
-            return labels;
+            return _categoryFilterLabels;
         }
 
         // Every row reports its size against the row directly below it, so pinning is just
@@ -657,8 +686,12 @@ namespace MultiPlatformBuilder
             LoadSelectedBuild();
         }
 
+        // Cached because the comparison view asks for it on every repaint and answering
+        // means walking every stored build.
         private List<string> ComparePlatformNames()
         {
+            if (_comparePlatformNames != null) return _comparePlatformNames;
+
             List<string> names = new List<string>();
 
             foreach (BuildReportIndexEntry entry in _index.Entries)
@@ -666,6 +699,7 @@ namespace MultiPlatformBuilder
                     if (!names.Contains(size.PlatformName)) names.Add(size.PlatformName);
 
             names.Sort(StringComparer.OrdinalIgnoreCase);
+            _comparePlatformNames = names;
             return names;
         }
 
@@ -835,18 +869,7 @@ namespace MultiPlatformBuilder
 
         // Selecting and pinging is what makes the Project window scroll to the asset and
         // highlight it, pinging on its own only flashes an already visible row.
-        private static void FocusAsset(BuildReportAssetEntry asset)
-        {
-            UnityEngine.Object target = AssetDatabase.LoadMainAssetAtPath(asset.AssetPath);
-            if (!target)
-            {
-                Debug.LogWarning($"'{asset.AssetPath}' is no longer in the project, it may have been moved or deleted since this build.");
-                return;
-            }
-
-            Selection.activeObject = target;
-            EditorGUIUtility.PingObject(target);
-        }
+        private static void FocusAsset(BuildReportAssetEntry asset) => FocusPath(asset.AssetPath);
 
         private void RebuildVisibleAssets()
         {
@@ -854,6 +877,7 @@ namespace MultiPlatformBuilder
             _categoryTotals.Clear();
             _scrollPosition = Vector2.zero;
             _folderRoot = null;
+            _roleTotals = null;
 
             BuildReportPlatformEntry platform = CurrentPlatform();
             if (platform == null) return;

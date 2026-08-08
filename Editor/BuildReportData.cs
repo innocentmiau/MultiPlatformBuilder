@@ -281,8 +281,6 @@ namespace MultiPlatformBuilder
             return $"{bytes} B";
         }
 
-        public static string FormatSize(ulong bytes) => FormatSize((long)bytes);
-
         public static string FriendlyName(BuildAssetCategory category)
         {
             switch (category)
