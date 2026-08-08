@@ -91,6 +91,30 @@ tab separated values.
 - Scripts appear as small `MonoScript` entries. The real cost of code is in the
   managed assemblies, not in these rows.
 
+### Comparing builds
+
+**Show All** in the toolbar switches the window to a list of every stored build
+and what its size did.
+
+The rule is the same for every row: a row is compared against the row directly
+below it. With nothing pinned the list is newest first, so the top row tells you
+how the latest build compares to the one before it.
+
+Pinning is how you compare two builds that are not next to each other. A pinned
+build is parked at the top of the list, in pin order. The first pin acts as the
+baseline and stays put, and pinning any further build swaps it into the second
+slot, so you can hold one build fixed and click through the rest to compare
+against each in turn. Unpinning the baseline promotes the second pin into its
+place. **Clear Pins** drops back to the plain newest first list.
+
+Comparison is done one platform at a time, with a tab for every platform found
+across the stored builds. A build that did not include the selected platform
+shows `not built` and is skipped for the delta. Growth is shown in red and
+shrinkage in green, since a smaller build is the better outcome.
+
+**Open** on any row leaves the comparison and loads that build's asset
+breakdown.
+
 ### Where reports are stored
 
 Reports are written to `Library/MultiPlatformBuilder/BuildReports` as JSON, one

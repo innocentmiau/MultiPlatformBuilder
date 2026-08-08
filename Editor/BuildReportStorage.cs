@@ -110,15 +110,17 @@ namespace MultiPlatformBuilder
         private static BuildReportIndexEntry BuildIndexEntry(BuildReportRecord record)
         {
             List<string> platformNames = new List<string>();
+            List<BuildReportPlatformSize> platformSizes = new List<BuildReportPlatformSize>();
             long totalSizeBytes = 0L;
 
             foreach (BuildReportPlatformEntry platform in record.Platforms)
             {
                 platformNames.Add(platform.PlatformName);
+                platformSizes.Add(new BuildReportPlatformSize(platform.PlatformName, platform.TotalSizeBytes, platform.AssetSizeBytes));
                 totalSizeBytes += platform.TotalSizeBytes;
             }
 
-            return new BuildReportIndexEntry(record.Id, record.TimestampUtcTicks, record.ProductVersion, string.Join(", ", platformNames), totalSizeBytes);
+            return new BuildReportIndexEntry(record.Id, record.TimestampUtcTicks, record.ProductVersion, string.Join(", ", platformNames), totalSizeBytes, platformSizes);
         }
 
         private static string RecordPath(string id) => Path.Combine(ReportsPath, id + RECORD_EXTENSION).Replace('\\', '/');

@@ -27,9 +27,21 @@ namespace MultiPlatformBuilder
         private const float CATEGORY_FILTER_WIDTH = 100f;
         private const int ALL_CATEGORIES = -1;
         private const float MAX_LAYOUT_SIZE = 100000f;
+        private const float PIN_COLUMN_WIDTH = 30f;
+        private const float COMPARE_SIZE_WIDTH = 90f;
+        private const float COMPARE_DELTA_WIDTH = 130f;
+        private const float COMPARE_OPEN_WIDTH = 52f;
+        private const float SHOW_ALL_BUTTON_WIDTH = 70f;
+        private const long MISSING_PLATFORM_SIZE = -1L;
+
+        [SerializeField] private bool compareMode = false;
+        [SerializeField] private string pinnedFirst = string.Empty;
+        [SerializeField] private string pinnedSecond = string.Empty;
+        [SerializeField] private string comparePlatform = string.Empty;
 
         private readonly List<BuildReportAssetEntry> _visibleAssets = new List<BuildReportAssetEntry>();
         private readonly List<BuildCategoryTotal> _categoryTotals = new List<BuildCategoryTotal>();
+        private readonly Dictionary<string, List<BuildReportPlatformSize>> _platformSizeCache = new Dictionary<string, List<BuildReportPlatformSize>>();
 
         private BuildReportIndex _index;
         private string[] _buildLabels = Array.Empty<string>();
@@ -63,6 +75,7 @@ namespace MultiPlatformBuilder
         {
             _index = BuildReportStorage.LoadIndex();
             _buildLabels = BuildLabels(_index);
+            _platformSizeCache.Clear();
 
             int wanted = string.IsNullOrEmpty(recordId) ? 0 : _index.Entries.FindIndex(entry => entry.Id == recordId);
             _selectedBuild = Mathf.Clamp(wanted < 0 ? 0 : wanted, 0, Mathf.Max(0, _index.Entries.Count - 1));
@@ -110,6 +123,14 @@ namespace MultiPlatformBuilder
                 return;
             }
 
+            // The comparison view reads the index only, so it still works when the selected
+            // record itself failed to load.
+            if (compareMode)
+            {
+                DrawComparison();
+                return;
+            }
+
             if (_record == null)
             {
                 EditorGUILayout.HelpBox("The selected build report could not be read.", MessageType.Warning);
@@ -131,20 +152,46 @@ namespace MultiPlatformBuilder
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
 
-            EditorGUI.BeginChangeCheck();
-            _selectedBuild = EditorGUILayout.Popup(_selectedBuild, _buildLabels, EditorStyles.toolbarPopup, GUILayout.Width(BUILD_POPUP_WIDTH));
-            if (EditorGUI.EndChangeCheck()) LoadSelectedBuild();
+            if (compareMode)
+            {
+                GUILayout.Label("All Builds", EditorStyles.toolbarButton);
+            }
+            else
+            {
+                EditorGUI.BeginChangeCheck();
+                _selectedBuild = EditorGUILayout.Popup(_selectedBuild, _buildLabels, EditorStyles.toolbarPopup, GUILayout.Width(BUILD_POPUP_WIDTH));
+                if (EditorGUI.EndChangeCheck()) LoadSelectedBuild();
+            }
 
             if (GUILayout.Button("Refresh", EditorStyles.toolbarButton)) Reload(_record?.Id);
 
             GUILayout.FlexibleSpace();
 
-            EditorGUI.BeginChangeCheck();
-            _categoryFilter = EditorGUILayout.Popup(_categoryFilter + 1, CategoryFilterLabels(), EditorStyles.toolbarPopup, GUILayout.Width(CATEGORY_FILTER_WIDTH)) - 1;
-            _search = EditorGUILayout.TextField(_search, EditorStyles.toolbarSearchField, GUILayout.Width(SEARCH_FIELD_WIDTH));
-            if (EditorGUI.EndChangeCheck()) RebuildVisibleAssets();
+            if (!compareMode)
+            {
+                EditorGUI.BeginChangeCheck();
+                _categoryFilter = EditorGUILayout.Popup(_categoryFilter + 1, CategoryFilterLabels(), EditorStyles.toolbarPopup, GUILayout.Width(CATEGORY_FILTER_WIDTH)) - 1;
+                _search = EditorGUILayout.TextField(_search, EditorStyles.toolbarSearchField, GUILayout.Width(SEARCH_FIELD_WIDTH));
+                if (EditorGUI.EndChangeCheck()) RebuildVisibleAssets();
+            }
+
+            if (GUILayout.Button(compareMode ? "Close" : "Show All", EditorStyles.toolbarButton, GUILayout.Width(SHOW_ALL_BUTTON_WIDTH))) ToggleCompareMode();
 
             EditorGUILayout.EndHorizontal();
+        }
+
+        private void ToggleCompareMode()
+        {
+            compareMode = !compareMode;
+            _platformSizeCache.Clear();
+
+            if (!compareMode) return;
+
+            // Start on whichever platform the detail view was showing so the two views
+            // stay talking about the same thing.
+            string current = CurrentPlatform()?.PlatformName ?? string.Empty;
+            List<string> platforms = ComparePlatformNames();
+            comparePlatform = platforms.Contains(current) ? current : (platforms.Count > 0 ? platforms[0] : string.Empty);
         }
 
         private static string[] CategoryFilterLabels()
@@ -157,6 +204,187 @@ namespace MultiPlatformBuilder
                 labels[i + 1] = BuildSizeUtility.FriendlyName((BuildAssetCategory)categories.GetValue(i));
 
             return labels;
+        }
+
+        // Every row reports its size against the row directly below it, so pinning is just
+        // a way to drag any two builds next to each other and have them compared.
+        private void DrawComparison()
+        {
+            List<string> platforms = ComparePlatformNames();
+            if (platforms.Count == 0)
+            {
+                EditorGUILayout.HelpBox("None of the stored builds have platform data to compare.", MessageType.Info);
+                return;
+            }
+
+            DrawComparePlatformTabs(platforms);
+
+            List<BuildReportIndexEntry> rows = CompareRows();
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField($"Comparing {comparePlatform}, each row against the one below it.", EditorStyles.miniLabel);
+
+            DrawCompareHeader();
+
+            for (int i = 0; i < rows.Count; i++)
+                DrawCompareRow(rows[i], i, i + 1 < rows.Count ? rows[i + 1] : null);
+
+            EditorGUILayout.Space();
+            using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(pinnedFirst) && string.IsNullOrEmpty(pinnedSecond)))
+            {
+                if (GUILayout.Button("Clear Pins")) ClearPins();
+            }
+
+            EditorGUILayout.HelpBox("Pin a build to park it at the top. The first pin stays as the baseline, pinning another build swaps it into the second slot so you can compare the baseline against each build in turn.", MessageType.None);
+        }
+
+        private void DrawComparePlatformTabs(List<string> platforms)
+        {
+            int current = Mathf.Max(0, platforms.IndexOf(comparePlatform));
+            int picked = platforms.Count > 1 ? GUILayout.Toolbar(current, platforms.ToArray()) : current;
+            comparePlatform = platforms[picked];
+        }
+
+        private void DrawCompareHeader()
+        {
+            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            GUILayout.Label(string.Empty, EditorStyles.miniBoldLabel, GUILayout.Width(PIN_COLUMN_WIDTH));
+            GUILayout.Label("Build", EditorStyles.miniBoldLabel);
+            GUILayout.Label("Size", EditorStyles.miniBoldLabel, GUILayout.Width(COMPARE_SIZE_WIDTH));
+            GUILayout.Label("vs Below", EditorStyles.miniBoldLabel, GUILayout.Width(COMPARE_DELTA_WIDTH));
+            GUILayout.Label(string.Empty, EditorStyles.miniBoldLabel, GUILayout.Width(COMPARE_OPEN_WIDTH));
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawCompareRow(BuildReportIndexEntry entry, int rowIndex, BuildReportIndexEntry below)
+        {
+            long size = PlatformSize(entry, comparePlatform);
+            long sizeBelow = below == null ? MISSING_PLATFORM_SIZE : PlatformSize(below, comparePlatform);
+
+            EditorGUILayout.BeginHorizontal();
+
+            string pinLabel = entry.Id == pinnedFirst ? "1" : (entry.Id == pinnedSecond ? "2" : "-");
+            if (GUILayout.Button(pinLabel, EditorStyles.miniButton, GUILayout.Width(PIN_COLUMN_WIDTH))) TogglePin(entry.Id);
+
+            GUILayout.Label($"{entry.LocalTimestamp:yyyy-MM-dd HH:mm}  v{entry.ProductVersion}", rowIndex < 2 && IsPinned(entry.Id) ? EditorStyles.boldLabel : EditorStyles.label);
+            GUILayout.Label(size < 0L ? "not built" : BuildSizeUtility.FormatSize(size), _rightAlignedLabel, GUILayout.Width(COMPARE_SIZE_WIDTH));
+            DrawDelta(size, sizeBelow);
+
+            if (GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(COMPARE_OPEN_WIDTH))) OpenBuild(entry.Id);
+
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawDelta(long size, long sizeBelow)
+        {
+            if (size < 0L || sizeBelow < 0L)
+            {
+                GUILayout.Label("-", _rightAlignedLabel, GUILayout.Width(COMPARE_DELTA_WIDTH));
+                return;
+            }
+
+            long delta = size - sizeBelow;
+            float percent = sizeBelow == 0L ? 0f : delta * 100f / sizeBelow;
+            string text = delta == 0L ? "no change" : $"{(delta > 0L ? "+" : "-")}{BuildSizeUtility.FormatSize(Math.Abs(delta))}  ({percent:+0.0;-0.0;0.0}%)";
+
+            Color previous = GUI.contentColor;
+            GUI.contentColor = delta == 0L ? previous : (delta > 0L ? GrowthColor() : ShrinkColor());
+            GUILayout.Label(text, _rightAlignedLabel, GUILayout.Width(COMPARE_DELTA_WIDTH));
+            GUI.contentColor = previous;
+        }
+
+        // Pinned builds head the list in slot order, everything else stays newest first.
+        private List<BuildReportIndexEntry> CompareRows()
+        {
+            List<BuildReportIndexEntry> rows = new List<BuildReportIndexEntry>();
+
+            foreach (BuildReportIndexEntry entry in _index.Entries)
+                if (entry.Id == pinnedFirst) rows.Add(entry);
+
+            foreach (BuildReportIndexEntry entry in _index.Entries)
+                if (entry.Id == pinnedSecond) rows.Add(entry);
+
+            foreach (BuildReportIndexEntry entry in _index.Entries)
+                if (!IsPinned(entry.Id)) rows.Add(entry);
+
+            return rows;
+        }
+
+        private bool IsPinned(string id) => id == pinnedFirst || id == pinnedSecond;
+
+        // Unpinning the baseline promotes the second pin so the slots never leave a hole.
+        private void TogglePin(string id)
+        {
+            if (id == pinnedFirst)
+            {
+                pinnedFirst = pinnedSecond;
+                pinnedSecond = string.Empty;
+                return;
+            }
+
+            if (id == pinnedSecond)
+            {
+                pinnedSecond = string.Empty;
+                return;
+            }
+
+            if (string.IsNullOrEmpty(pinnedFirst))
+            {
+                pinnedFirst = id;
+                return;
+            }
+
+            pinnedSecond = id;
+        }
+
+        private void ClearPins()
+        {
+            pinnedFirst = string.Empty;
+            pinnedSecond = string.Empty;
+        }
+
+        private void OpenBuild(string id)
+        {
+            compareMode = false;
+            _selectedBuild = Mathf.Max(0, _index.Entries.FindIndex(entry => entry.Id == id));
+            LoadSelectedBuild();
+        }
+
+        private List<string> ComparePlatformNames()
+        {
+            List<string> names = new List<string>();
+
+            foreach (BuildReportIndexEntry entry in _index.Entries)
+                foreach (BuildReportPlatformSize size in PlatformSizes(entry))
+                    if (!names.Contains(size.PlatformName)) names.Add(size.PlatformName);
+
+            names.Sort(StringComparer.OrdinalIgnoreCase);
+            return names;
+        }
+
+        private long PlatformSize(BuildReportIndexEntry entry, string platformName)
+        {
+            foreach (BuildReportPlatformSize size in PlatformSizes(entry))
+                if (size.PlatformName == platformName) return size.TotalSizeBytes;
+
+            return MISSING_PLATFORM_SIZE;
+        }
+
+        // Reports written before the index carried per platform sizes fall back to reading
+        // the full record once, then stay cached for the rest of the session.
+        private List<BuildReportPlatformSize> PlatformSizes(BuildReportIndexEntry entry)
+        {
+            if (entry.PlatformSizes.Count > 0) return entry.PlatformSizes;
+            if (_platformSizeCache.TryGetValue(entry.Id, out List<BuildReportPlatformSize> cached)) return cached;
+
+            List<BuildReportPlatformSize> sizes = new List<BuildReportPlatformSize>();
+            BuildReportRecord record = BuildReportStorage.Load(entry.Id);
+
+            foreach (BuildReportPlatformEntry platform in record?.Platforms ?? new List<BuildReportPlatformEntry>())
+                sizes.Add(new BuildReportPlatformSize(platform.PlatformName, platform.TotalSizeBytes, platform.AssetSizeBytes));
+
+            _platformSizeCache[entry.Id] = sizes;
+            return sizes;
         }
 
         private void DrawPlatformTabs()
@@ -384,5 +612,10 @@ namespace MultiPlatformBuilder
         private static Color BarBackgroundColor() => EditorGUIUtility.isProSkin ? new Color(0f, 0f, 0f, .25f) : new Color(0f, 0f, 0f, .12f);
 
         private static Color BarFillColor() => EditorGUIUtility.isProSkin ? new Color(.36f, .61f, .84f, 1f) : new Color(.24f, .48f, .74f, 1f);
+
+        // A bigger build is the bad outcome here, so growth reads red and shrinking green.
+        private static Color GrowthColor() => EditorGUIUtility.isProSkin ? new Color(.94f, .49f, .45f, 1f) : new Color(.72f, .16f, .12f, 1f);
+
+        private static Color ShrinkColor() => EditorGUIUtility.isProSkin ? new Color(.51f, .82f, .48f, 1f) : new Color(.16f, .55f, .18f, 1f);
     }
 }

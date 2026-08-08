@@ -5,6 +5,20 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-08-08
+
+### Added
+
+- **Show All** button in the build report that lists every stored build and how its size changed.
+- Each row is compared against the row below it, newest build first by default.
+- Pin up to two builds to the top of the list to compare any two builds directly. The first pin stays as the baseline, pinning another build swaps it into the second slot.
+- Comparison is per platform, with a tab for every platform found across the stored builds.
+- **Open** button on each row to jump straight to that build's asset breakdown.
+
+### Changed
+
+- The report index now stores per platform sizes so the comparison list does not have to read every stored report. Reports written by 1.1.0 still work, their sizes are read from the full report once and then cached.
+
 ## [1.1.0] - 2026-08-08
 
 ### Added

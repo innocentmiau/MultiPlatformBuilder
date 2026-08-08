@@ -63,6 +63,16 @@ biggest first. **Focus** selects and pings the asset in the Project window.
 Reports are stored under `Library/MultiPlatformBuilder/BuildReports`. The last
 10 builds are kept, so they are still there after restarting the editor.
 
+### Comparing builds
+
+**Show All** lists every stored build with how much it grew or shrank. Each row
+is compared against the row below it, so the newest build sits at the top and
+reports the change since the previous one.
+
+To compare two specific builds, pin them. The first pin stays at the top as the
+baseline, and pinning another build drops it into the second slot, so you can
+hold one build fixed and click through the others to compare against each.
+
 ## License
 
 [MIT](LICENSE.md) (c) Andre Leandro
