@@ -3,62 +3,6 @@ using UnityEditor;
 
 namespace MultiPlatformBuilder
 {
-    // Most platforms build to a single executable, WebGL builds to a folder that Unity
-    // fills with its own layout, so the output path is resolved differently for each.
-    public enum BuildOutputKind
-    {
-        EXECUTABLE_FILE, FOLDER
-    }
-
-    public class BuildPlatformDefinition
-    {
-
-        private readonly BuildTarget _target;
-        private readonly BuildTargetGroup _group;
-        private readonly string _friendlyName;
-        private readonly string _extension;
-        private readonly BuildOutputKind _outputKind;
-        private readonly bool _requiresPlatformSwitch;
-
-        public BuildTarget Target => _target;
-        public BuildTargetGroup Group => _group;
-        public string FriendlyName => _friendlyName;
-        public string Extension => _extension;
-        public BuildOutputKind OutputKind => _outputKind;
-        public bool RequiresPlatformSwitch => _requiresPlatformSwitch;
-
-        public BuildPlatformDefinition(BuildTarget target, BuildTargetGroup group, string friendlyName, string extension, BuildOutputKind outputKind, bool requiresPlatformSwitch)
-        {
-            _target = target;
-            _group = group;
-            _friendlyName = friendlyName;
-            _extension = extension;
-            _outputKind = outputKind;
-            _requiresPlatformSwitch = requiresPlatformSwitch;
-        }
-    }
-
-    public class BuildTemplateContext
-    {
-
-        private readonly string _version;
-        private readonly string _product;
-        private readonly string _platformToken;
-
-        public string Version => _version;
-        public string Product => _product;
-        public string PlatformToken => _platformToken;
-
-        public BuildTemplateContext(string version, string product, string platformToken)
-        {
-            _version = version;
-            _product = product;
-            _platformToken = platformToken;
-        }
-
-        public static BuildTemplateContext FromPlayerSettings(string platformToken) =>
-            new BuildTemplateContext(PlayerSettings.bundleVersion.Replace('.', '_'), PlayerSettings.productName, platformToken);
-    }
 
     public static class BuildPlatformCatalog
     {

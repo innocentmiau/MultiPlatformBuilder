@@ -5,15 +5,6 @@ using UnityEngine;
 
 namespace MultiPlatformBuilder
 {
-    public enum BuildReportSortColumn
-    {
-        NAME, TYPE, SIZE
-    }
-
-    public enum BuildReportView
-    {
-        ASSETS, FOLDERS, OUTPUT_FILES, BUILD_STEPS
-    }
 
     public class BuildReportWindow : EditorWindow
     {
@@ -70,7 +61,7 @@ namespace MultiPlatformBuilder
         private Vector2 _scrollPosition;
         private Vector2 _secondaryScrollPosition;
         private GUIStyle _rightAlignedLabel;
-        private FolderNode _folderRoot;
+        private BuildFolderNode _folderRoot;
         private List<KeyValuePair<string, long>> _roleTotals;
         private List<string> _comparePlatformNames;
         private GUIContent[] _viewTabs;
@@ -236,7 +227,7 @@ namespace MultiPlatformBuilder
         {
             _folderRoot ??= BuildFolderTree(platform);
 
-            FolderNode node = ResolveCurrentFolder();
+            BuildFolderNode node = ResolveCurrentFolder();
             DrawBreadcrumb(node);
 
             EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(node.SizeBytes)} in {node.AssetCount} assets here and below", EditorStyles.miniLabel);
@@ -244,7 +235,7 @@ namespace MultiPlatformBuilder
             long largest = node.LargestChildSize();
             _secondaryScrollPosition = EditorGUILayout.BeginScrollView(_secondaryScrollPosition);
 
-            foreach (FolderNode child in node.Folders)
+            foreach (BuildFolderNode child in node.Folders)
                 DrawFolderRow(child.Name + "/", child.Path, child.SizeBytes, largest, $"{child.AssetCount} assets", true, child.Path);
 
             foreach (BuildReportAssetEntry file in node.Files)
@@ -287,7 +278,7 @@ namespace MultiPlatformBuilder
             EditorGUILayout.EndHorizontal();
         }
 
-        private void DrawBreadcrumb(FolderNode node)
+        private void DrawBreadcrumb(BuildFolderNode node)
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
 
@@ -326,13 +317,13 @@ namespace MultiPlatformBuilder
 
         // Falls back to the root when the stored path is not in this build, which happens
         // after switching to a platform or a build that never contained that folder.
-        private FolderNode ResolveCurrentFolder()
+        private BuildFolderNode ResolveCurrentFolder()
         {
-            FolderNode node = _folderRoot;
+            BuildFolderNode node = _folderRoot;
 
             foreach (string segment in Segments(folderPath))
             {
-                FolderNode child = node.FindChild(segment);
+                BuildFolderNode child = node.FindChild(segment);
                 if (child == null)
                 {
                     folderPath = string.Empty;
@@ -345,16 +336,16 @@ namespace MultiPlatformBuilder
             return node;
         }
 
-        private static FolderNode BuildFolderTree(BuildReportPlatformEntry platform)
+        private static BuildFolderNode BuildFolderTree(BuildReportPlatformEntry platform)
         {
-            FolderNode root = new FolderNode(string.Empty, string.Empty);
+            BuildFolderNode root = new BuildFolderNode(string.Empty, string.Empty);
 
             foreach (BuildReportAssetEntry asset in platform.Assets)
             {
                 string path = asset.IsBuiltIn ? BUILT_IN_FOLDER : asset.AssetPath;
                 string directory = asset.IsBuiltIn ? BUILT_IN_FOLDER : ParentPath(path.Replace('\\', '/'));
 
-                FolderNode node = root;
+                BuildFolderNode node = root;
                 root.Add(asset.SizeBytes);
 
                 foreach (string segment in Segments(directory))
@@ -1012,67 +1003,5 @@ namespace MultiPlatformBuilder
 
         private static Color ShrinkColor() => EditorGUIUtility.isProSkin ? BuildUi.GENTLE : new Color(.16f, .55f, .18f, 1f);
 
-        // One folder in the drill down. Size and count are cumulative, every asset adds its
-        // bytes to each folder on the way down, so a folder always reports everything under it.
-        private class FolderNode
-        {
-
-            private readonly string _name;
-            private readonly string _path;
-            private readonly Dictionary<string, FolderNode> _lookup = new Dictionary<string, FolderNode>();
-            private readonly List<FolderNode> _folders = new List<FolderNode>();
-            private readonly List<BuildReportAssetEntry> _files = new List<BuildReportAssetEntry>();
-
-            private long _sizeBytes;
-            private int _assetCount;
-
-            public string Name => _name;
-            public string Path => _path;
-            public long SizeBytes => _sizeBytes;
-            public int AssetCount => _assetCount;
-            public List<FolderNode> Folders => _folders;
-            public List<BuildReportAssetEntry> Files => _files;
-
-            public FolderNode(string name, string path)
-            {
-                _name = name;
-                _path = path;
-            }
-
-            public void Add(long sizeBytes)
-            {
-                _sizeBytes += sizeBytes;
-                _assetCount++;
-            }
-
-            public FolderNode FindChild(string segment) => _lookup.TryGetValue(segment, out FolderNode child) ? child : null;
-
-            public FolderNode Child(string segment)
-            {
-                if (_lookup.TryGetValue(segment, out FolderNode existing)) return existing;
-
-                FolderNode child = new FolderNode(segment, string.IsNullOrEmpty(_path) ? segment : $"{_path}/{segment}");
-                _lookup.Add(segment, child);
-                _folders.Add(child);
-                return child;
-            }
-
-            // Sorted once when the tree is built rather than on every repaint.
-            public void SortBySize()
-            {
-                _folders.Sort((left, right) => right.SizeBytes.CompareTo(left.SizeBytes));
-                _files.Sort((left, right) => right.SizeBytes.CompareTo(left.SizeBytes));
-
-                foreach (FolderNode child in _folders)
-                    child.SortBySize();
-            }
-
-            // Folders and files share one bar scale so a row can be compared with any other.
-            public long LargestChildSize()
-            {
-                long largest = _folders.Count > 0 ? _folders[0].SizeBytes : 0L;
-                return _files.Count > 0 ? Math.Max(largest, _files[0].SizeBytes) : largest;
-            }
-        }
     }
 }

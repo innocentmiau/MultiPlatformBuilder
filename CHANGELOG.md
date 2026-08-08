@@ -5,6 +5,16 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-08-09
+
+### Changed
+
+- Reorganised the package into `Building`, `Reporting`, `Sequence` and `UI` folders under `Editor`, with one type per file named after that type. No behaviour changes.
+- `BuildDataTypes.cs` and `BuildReportData.cs` held eleven types between them and are gone, their contents now live one per file.
+- The two nested helper classes are now their own files, `BuildAssetAccumulator` and `BuildFolderNode`, and are `internal` rather than private.
+- Asset categorisation moved out of `BuildReportCollector` into `BuildAssetCategorizer`, since both the collector and the accumulator need it.
+- Existing files kept their meta GUIDs where the file name did not change.
+
 ## [1.8.0] - 2026-08-09
 
 ### Added
