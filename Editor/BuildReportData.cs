@@ -49,6 +49,61 @@ namespace MultiPlatformBuilder
         }
     }
 
+    // A file Unity actually wrote to the output folder. This is where the engine runtime
+    // and the compiled assemblies show up, which packed assets never account for.
+    [Serializable]
+    public class BuildOutputFileEntry
+    {
+
+        [SerializeField] private string path;
+        [SerializeField] private string fileName;
+        [SerializeField] private string role;
+        [SerializeField] private long sizeBytes;
+
+        public string Path => path;
+        public string FileName => fileName;
+        public string Role => role;
+        public long SizeBytes => sizeBytes;
+
+        public BuildOutputFileEntry() { }
+
+        public BuildOutputFileEntry(string path, string role, long sizeBytes)
+        {
+            this.path = path;
+            this.role = string.IsNullOrEmpty(role) ? "Other" : role;
+            this.sizeBytes = sizeBytes;
+            fileName = System.IO.Path.GetFileName(path);
+        }
+    }
+
+    [Serializable]
+    public class BuildStepEntry
+    {
+
+        [SerializeField] private string name;
+        [SerializeField] private int depth;
+        [SerializeField] private double seconds;
+        [SerializeField] private int errorCount;
+        [SerializeField] private int warningCount;
+
+        public string Name => name;
+        public int Depth => depth;
+        public double Seconds => seconds;
+        public int ErrorCount => errorCount;
+        public int WarningCount => warningCount;
+
+        public BuildStepEntry() { }
+
+        public BuildStepEntry(string name, int depth, double seconds, int errorCount, int warningCount)
+        {
+            this.name = name;
+            this.depth = depth;
+            this.seconds = seconds;
+            this.errorCount = errorCount;
+            this.warningCount = warningCount;
+        }
+    }
+
     [Serializable]
     public class BuildReportPlatformEntry
     {
@@ -61,6 +116,8 @@ namespace MultiPlatformBuilder
         [SerializeField] private long assetSizeBytes;
         [SerializeField] private double buildSeconds;
         [SerializeField] private List<BuildReportAssetEntry> assets = new List<BuildReportAssetEntry>();
+        [SerializeField] private List<BuildOutputFileEntry> outputFiles = new List<BuildOutputFileEntry>();
+        [SerializeField] private List<BuildStepEntry> steps = new List<BuildStepEntry>();
 
         public string PlatformName => platformName;
         public string OutputPath => outputPath;
@@ -70,10 +127,12 @@ namespace MultiPlatformBuilder
         public long AssetSizeBytes => assetSizeBytes;
         public double BuildSeconds => buildSeconds;
         public List<BuildReportAssetEntry> Assets => assets;
+        public List<BuildOutputFileEntry> OutputFiles => outputFiles;
+        public List<BuildStepEntry> Steps => steps;
 
         public BuildReportPlatformEntry() { }
 
-        public BuildReportPlatformEntry(string platformName, string outputPath, bool succeeded, string message, long totalSizeBytes, long assetSizeBytes, double buildSeconds, List<BuildReportAssetEntry> assets)
+        public BuildReportPlatformEntry(string platformName, string outputPath, bool succeeded, string message, long totalSizeBytes, long assetSizeBytes, double buildSeconds, List<BuildReportAssetEntry> assets, List<BuildOutputFileEntry> outputFiles, List<BuildStepEntry> steps)
         {
             this.platformName = platformName;
             this.outputPath = outputPath;
@@ -83,6 +142,8 @@ namespace MultiPlatformBuilder
             this.assetSizeBytes = assetSizeBytes;
             this.buildSeconds = buildSeconds;
             this.assets = assets ?? new List<BuildReportAssetEntry>();
+            this.outputFiles = outputFiles ?? new List<BuildOutputFileEntry>();
+            this.steps = steps ?? new List<BuildStepEntry>();
         }
     }
 

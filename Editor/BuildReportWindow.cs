@@ -10,6 +10,11 @@ namespace MultiPlatformBuilder
         NAME, TYPE, SIZE
     }
 
+    public enum BuildReportView
+    {
+        ASSETS, OUTPUT_FILES, BUILD_STEPS
+    }
+
     public class BuildReportWindow : EditorWindow
     {
 
@@ -34,6 +39,11 @@ namespace MultiPlatformBuilder
         private const float SHOW_ALL_BUTTON_WIDTH = 70f;
         private const long MISSING_PLATFORM_SIZE = -1L;
 
+        private const float ROLE_LABEL_WIDTH = 150f;
+        private const float STEP_TIME_WIDTH = 70f;
+        private const float STEP_INDENT = 14f;
+
+        [SerializeField] private BuildReportView view = BuildReportView.ASSETS;
         [SerializeField] private bool compareMode = false;
         [SerializeField] private string pinnedFirst = string.Empty;
         [SerializeField] private string pinnedSecond = string.Empty;
@@ -54,6 +64,7 @@ namespace MultiPlatformBuilder
         private bool _sortAscending = false;
         private bool _showCategories = true;
         private Vector2 _scrollPosition;
+        private Vector2 _secondaryScrollPosition;
         private GUIStyle _rightAlignedLabel;
 
         [MenuItem("Tools/Build/Build Report")]
@@ -143,9 +154,141 @@ namespace MultiPlatformBuilder
             if (platform == null) return;
 
             DrawPlatformSummary(platform);
-            DrawCategoryBreakdown();
-            DrawColumnHeader();
-            DrawAssetTable();
+            DrawViewTabs(platform);
+
+            switch (view)
+            {
+                case BuildReportView.OUTPUT_FILES:
+                    DrawOutputFiles(platform);
+                    break;
+                case BuildReportView.BUILD_STEPS:
+                    DrawBuildSteps(platform);
+                    break;
+                default:
+                    DrawCategoryBreakdown();
+                    DrawColumnHeader();
+                    DrawAssetTable();
+                    break;
+            }
+        }
+
+        private void DrawViewTabs(BuildReportPlatformEntry platform)
+        {
+            string[] tabs = new string[]
+            {
+                $"Assets ({platform.Assets.Count})",
+                $"Output Files ({platform.OutputFiles.Count})",
+                $"Build Steps ({platform.Steps.Count})"
+            };
+
+            EditorGUI.BeginChangeCheck();
+            view = (BuildReportView)GUILayout.Toolbar((int)view, tabs);
+            if (EditorGUI.EndChangeCheck()) _secondaryScrollPosition = Vector2.zero;
+        }
+
+        // Output files are what Unity actually wrote to disk, so this view is where the
+        // engine runtime and the compiled assemblies finally become visible.
+        private void DrawOutputFiles(BuildReportPlatformEntry platform)
+        {
+            if (platform.OutputFiles.Count == 0)
+            {
+                EditorGUILayout.HelpBox("This report has no output file list. Reports made before this was added only store assets, run a new build to get the full picture.", MessageType.Info);
+                return;
+            }
+
+            DrawRoleTotals(platform);
+
+            _secondaryScrollPosition = EditorGUILayout.BeginScrollView(_secondaryScrollPosition);
+
+            foreach (BuildOutputFileEntry file in platform.OutputFiles)
+            {
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.Label(new GUIContent(file.FileName, file.Path));
+                GUILayout.Label(file.Role, EditorStyles.miniLabel, GUILayout.Width(ROLE_LABEL_WIDTH));
+                GUILayout.Label(BuildSizeUtility.FormatSize(file.SizeBytes), _rightAlignedLabel, GUILayout.Width(SIZE_COLUMN_WIDTH));
+                EditorGUILayout.EndHorizontal();
+            }
+
+            EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawRoleTotals(BuildReportPlatformEntry platform)
+        {
+            Dictionary<string, long> sizes = new Dictionary<string, long>();
+            long total = 0L;
+
+            foreach (BuildOutputFileEntry file in platform.OutputFiles)
+            {
+                sizes.TryGetValue(file.Role, out long size);
+                sizes[file.Role] = size + file.SizeBytes;
+                total += file.SizeBytes;
+            }
+
+            List<KeyValuePair<string, long>> ordered = new List<KeyValuePair<string, long>>(sizes);
+            ordered.Sort((left, right) => right.Value.CompareTo(left.Value));
+
+            EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(total)} across {platform.OutputFiles.Count} files, grouped by role", EditorStyles.miniLabel);
+
+            long largest = ordered.Count == 0 ? 0L : ordered[0].Value;
+            foreach (KeyValuePair<string, long> pair in ordered)
+            {
+                EditorGUILayout.BeginHorizontal();
+                EditorGUILayout.LabelField(pair.Key, GUILayout.Width(ROLE_LABEL_WIDTH));
+
+                Rect barRect = GUILayoutUtility.GetRect(0f, CATEGORY_BAR_HEIGHT, GUILayout.ExpandWidth(true));
+                float fill = largest <= 0L ? 0f : (float)pair.Value / largest;
+                EditorGUI.DrawRect(barRect, BarBackgroundColor());
+                EditorGUI.DrawRect(new Rect(barRect.x, barRect.y, barRect.width * fill, barRect.height), BarFillColor());
+
+                EditorGUILayout.LabelField(BuildSizeUtility.FormatSize(pair.Value), _rightAlignedLabel, GUILayout.Width(CATEGORY_SIZE_WIDTH));
+                EditorGUILayout.EndHorizontal();
+            }
+
+            EditorGUILayout.Space();
+        }
+
+        // Answers where the build time went, which matters most for the slow targets.
+        private void DrawBuildSteps(BuildReportPlatformEntry platform)
+        {
+            if (platform.Steps.Count == 0)
+            {
+                EditorGUILayout.HelpBox("This report has no build steps. Reports made before this was added only store assets, run a new build to get the full picture.", MessageType.Info);
+                return;
+            }
+
+            double longest = 0d;
+            foreach (BuildStepEntry step in platform.Steps)
+                longest = Math.Max(longest, step.Seconds);
+
+            EditorGUILayout.LabelField($"{platform.Steps.Count} steps, {platform.BuildSeconds:F1}s total", EditorStyles.miniLabel);
+
+            _secondaryScrollPosition = EditorGUILayout.BeginScrollView(_secondaryScrollPosition);
+
+            foreach (BuildStepEntry step in platform.Steps)
+            {
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.Space(step.Depth * STEP_INDENT);
+
+                string suffix = StepIssueSuffix(step);
+                GUILayout.Label(new GUIContent(step.Name + suffix, step.Name), step.Depth == 0 ? EditorStyles.boldLabel : EditorStyles.label);
+
+                Rect barRect = GUILayoutUtility.GetRect(0f, CATEGORY_BAR_HEIGHT, GUILayout.ExpandWidth(true));
+                float fill = longest <= 0d ? 0f : (float)(step.Seconds / longest);
+                EditorGUI.DrawRect(barRect, BarBackgroundColor());
+                EditorGUI.DrawRect(new Rect(barRect.x, barRect.y, barRect.width * fill, barRect.height), BarFillColor());
+
+                GUILayout.Label($"{step.Seconds:F2}s", _rightAlignedLabel, GUILayout.Width(STEP_TIME_WIDTH));
+                EditorGUILayout.EndHorizontal();
+            }
+
+            EditorGUILayout.EndScrollView();
+        }
+
+        private static string StepIssueSuffix(BuildStepEntry step)
+        {
+            if (step.ErrorCount > 0) return $"  ({step.ErrorCount} error(s), {step.WarningCount} warning(s))";
+            if (step.WarningCount > 0) return $"  ({step.WarningCount} warning(s))";
+            return string.Empty;
         }
 
         private void DrawToolbar()
@@ -167,7 +310,8 @@ namespace MultiPlatformBuilder
 
             GUILayout.FlexibleSpace();
 
-            if (!compareMode)
+            // The type filter and search only apply to the asset table.
+            if (!compareMode && view == BuildReportView.ASSETS)
             {
                 EditorGUI.BeginChangeCheck();
                 _categoryFilter = EditorGUILayout.Popup(_categoryFilter + 1, CategoryFilterLabels(), EditorStyles.toolbarPopup, GUILayout.Width(CATEGORY_FILTER_WIDTH)) - 1;
@@ -405,14 +549,18 @@ namespace MultiPlatformBuilder
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
             if (!platform.Succeeded)
-                EditorGUILayout.HelpBox($"This build failed ({platform.Message}), so it has no asset breakdown.", MessageType.Warning);
+                EditorGUILayout.HelpBox($"This build failed ({platform.Message}), so it has no breakdown.", MessageType.Warning);
 
             EditorGUILayout.LabelField($"{platform.PlatformName} - {BuildSizeUtility.FormatSize(platform.TotalSizeBytes)} total, built in {platform.BuildSeconds:F1}s", EditorStyles.boldLabel);
 
             // Assets are usually a small slice of a build, the rest is the engine runtime and
             // compiled code. Saying so stops the asset total from reading as a wrong number.
-            long engineBytes = Math.Max(0L, platform.TotalSizeBytes - platform.AssetSizeBytes);
-            EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(platform.AssetSizeBytes)} in {platform.Assets.Count} assets (listed below)  +  {BuildSizeUtility.FormatSize(engineBytes)} engine runtime and compiled code (not itemised)", EditorStyles.miniLabel);
+            if (platform.Succeeded)
+            {
+                long engineBytes = Math.Max(0L, platform.TotalSizeBytes - platform.AssetSizeBytes);
+                EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(platform.AssetSizeBytes)} in {platform.Assets.Count} assets  +  {BuildSizeUtility.FormatSize(engineBytes)} engine runtime and compiled code (see Output Files)", EditorStyles.miniLabel);
+            }
+
             EditorGUILayout.LabelField(platform.OutputPath, EditorStyles.miniLabel);
 
             EditorGUILayout.BeginHorizontal();

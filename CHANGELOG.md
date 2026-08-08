@@ -5,6 +5,18 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-08-08
+
+### Added
+
+- **Output Files** tab in the build report, listing every file Unity wrote with its role and size, biggest first, plus a size by role breakdown. This is where the engine runtime and the compiled assemblies show up, which on a desktop build is most of the total.
+- **Build Steps** tab showing how long each step of the build took, nested the way Unity ran them, with error and warning counts per step.
+- The platform summary now points at Output Files for the part of the build the asset list does not cover.
+
+### Fixed
+
+- Failed platform entries no longer print an empty size breakdown under the failure warning.
+
 ## [2.0.0] - 2026-08-08
 
 ### Added

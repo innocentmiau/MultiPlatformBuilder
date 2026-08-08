@@ -140,6 +140,27 @@ default is size descending. The toolbar has a type filter and a search field,
 and **Copy List To Clipboard** exports whatever the table currently shows as
 tab separated values.
 
+### Output Files
+
+The **Output Files** tab lists every file Unity wrote to the build folder, with
+its role and size, biggest first, and a size by role breakdown above the list.
+
+This is the other half of the picture. The asset list only covers content Unity
+serialized from your project, which on a desktop build is often a small slice of
+the total. The engine runtime, the compiled assemblies and the packed data files
+all show up here instead, which is why the summary line points at this tab for
+the difference.
+
+### Build Steps
+
+The **Build Steps** tab shows how long each phase of the build took, nested the
+way Unity ran them, with a bar per step relative to the longest one. Errors and
+warnings logged during a step are counted next to its name.
+
+This is the fastest way to see why a slow target is slow. IL2CPP based targets
+such as WebGL usually spend most of the build in code generation and native
+compilation rather than in anything to do with your assets.
+
 ### A few things to keep in mind
 
 - One source asset can serialize many objects into the build (a prefab brings
