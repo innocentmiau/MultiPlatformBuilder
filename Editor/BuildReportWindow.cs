@@ -73,6 +73,9 @@ namespace MultiPlatformBuilder
         private FolderNode _folderRoot;
         private List<KeyValuePair<string, long>> _roleTotals;
         private List<string> _comparePlatformNames;
+        private GUIContent[] _viewTabs;
+        private GUIContent[] _platformTabs;
+        private int _uiRevision = -1;
 
         private static string[] _categoryFilterLabels;
 
@@ -112,6 +115,7 @@ namespace MultiPlatformBuilder
         {
             _record = _index.Entries.Count == 0 ? null : BuildReportStorage.Load(_index.Entries[_selectedBuild].Id);
             _selectedPlatform = 0;
+            _platformTabs = null;
             RebuildVisibleAssets();
         }
 
@@ -149,6 +153,15 @@ namespace MultiPlatformBuilder
         private void DrawWindow()
         {
             _rightAlignedLabel ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleRight };
+
+            // Cached labels keep the icon they were built with, so turning icons off in
+            // Preferences has to throw them away.
+            if (_uiRevision != BuildUiSettings.Revision)
+            {
+                _uiRevision = BuildUiSettings.Revision;
+                _viewTabs = null;
+                _platformTabs = null;
+            }
 
             DrawToolbar();
 
@@ -199,9 +212,11 @@ namespace MultiPlatformBuilder
             }
         }
 
+        // The labels carry counts, so they are rebuilt when the platform or build changes
+        // rather than on every repaint.
         private void DrawViewTabs(BuildReportPlatformEntry platform)
         {
-            GUIContent[] tabs = new GUIContent[]
+            _viewTabs ??= new GUIContent[]
             {
                 BuildUi.Content($"Assets ({platform.Assets.Count})", BuildIcons.First("DefaultAsset Icon", "Prefab Icon")),
                 BuildUi.Content("Folders", BuildIcons.Named("Folder Icon")),
@@ -210,7 +225,7 @@ namespace MultiPlatformBuilder
             };
 
             EditorGUI.BeginChangeCheck();
-            view = (BuildReportView)GUILayout.Toolbar((int)view, tabs);
+            view = (BuildReportView)GUILayout.Toolbar((int)view, _viewTabs);
             if (EditorGUI.EndChangeCheck()) _secondaryScrollPosition = Vector2.zero;
         }
 
@@ -764,12 +779,15 @@ namespace MultiPlatformBuilder
         {
             if (_record.Platforms.Count <= 1) return;
 
-            GUIContent[] tabs = new GUIContent[_record.Platforms.Count];
-            for (int i = 0; i < _record.Platforms.Count; i++)
-                tabs[i] = BuildUi.Content(_record.Platforms[i].PlatformName, PlatformIcon(_record.Platforms[i].PlatformName));
+            if (_platformTabs == null)
+            {
+                _platformTabs = new GUIContent[_record.Platforms.Count];
+                for (int i = 0; i < _record.Platforms.Count; i++)
+                    _platformTabs[i] = BuildUi.Content(_record.Platforms[i].PlatformName, PlatformIcon(_record.Platforms[i].PlatformName));
+            }
 
             EditorGUI.BeginChangeCheck();
-            _selectedPlatform = GUILayout.Toolbar(_selectedPlatform, tabs);
+            _selectedPlatform = GUILayout.Toolbar(_selectedPlatform, _platformTabs);
             if (EditorGUI.EndChangeCheck()) RebuildVisibleAssets();
         }
 
@@ -910,6 +928,7 @@ namespace MultiPlatformBuilder
             _scrollPosition = Vector2.zero;
             _folderRoot = null;
             _roleTotals = null;
+            _viewTabs = null;
 
             BuildReportPlatformEntry platform = CurrentPlatform();
             if (platform == null) return;

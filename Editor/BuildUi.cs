@@ -29,6 +29,20 @@ namespace MultiPlatformBuilder
         private static bool _colours = true;
         private static float _iconSize = DEFAULT_ICON_SIZE;
         private static float _buttonHeight = DEFAULT_BUTTON_HEIGHT;
+        private static int _revision;
+
+        // Bumped whenever anything here changes. Windows that cache built GUIContent compare
+        // against it, since a cached label keeps whatever icon it was built with and would
+        // otherwise survive turning icons off.
+        public static int Revision
+        {
+            get
+            {
+                Read();
+
+                return _revision;
+            }
+        }
 
         // On by default, both of them: someone who does not want them can say so once, and
         // someone who has never thought about it gets the version that is easier to read.
@@ -46,6 +60,7 @@ namespace MultiPlatformBuilder
                 if (_icons == value) return;
 
                 _icons = value;
+                _revision++;
                 EditorPrefs.SetBool(ICONS_KEY, value);
             }
         }
@@ -64,6 +79,7 @@ namespace MultiPlatformBuilder
                 if (_colours == value) return;
 
                 _colours = value;
+                _revision++;
                 EditorPrefs.SetBool(COLOURS_KEY, value);
             }
         }
@@ -87,6 +103,7 @@ namespace MultiPlatformBuilder
                 if (Mathf.Approximately(_iconSize, wanted)) return;
 
                 _iconSize = wanted;
+                _revision++;
                 EditorPrefs.SetFloat(ICON_SIZE_KEY, wanted);
             }
         }
@@ -107,6 +124,7 @@ namespace MultiPlatformBuilder
                 if (Mathf.Approximately(_buttonHeight, wanted)) return;
 
                 _buttonHeight = wanted;
+                _revision++;
                 EditorPrefs.SetFloat(BUTTON_HEIGHT_KEY, wanted);
             }
         }

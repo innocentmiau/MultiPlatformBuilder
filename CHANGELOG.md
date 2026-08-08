@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Undo support in both tool windows. Every build setting, the platform checkboxes, the builds root picker, the version bump and pinning a build in the comparison are all recorded, so Ctrl+Z steps back through them.
 - Undoing a setting writes the restored value back to `ProjectSettings/MultiPlatformBuilder.asset`, so the file never keeps a value that was just undone.
 
+### Fixed
+
+- Icon lookups that failed are now remembered as failed. Previously a name Unity does not have was asked for again on every repaint, so each fallback chain cost a native lookup per frame forever.
+- Platform and asset type icons resolve once and are cached. They were rebuilding a `params` array and re-walking their fallback chain on every visible row of every repaint.
+- Icon cache keys no longer interpolate a skin prefix per lookup. The whole cache is already dropped when the theme changes, so the key was both redundant and allocating a string per icon per frame.
+- The report's platform and view tabs are built once per build rather than per repaint, and are rebuilt when the appearance settings change so a cached label cannot keep an icon after icons are turned off.
+
 ### Notes
 
 - Undo steps are only recorded when a control actually changes, since the window assigns its settings on every repaint and recording unconditionally would push a step per frame.

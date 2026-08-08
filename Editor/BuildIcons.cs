@@ -15,15 +15,22 @@ namespace MultiPlatformBuilder
     //
     // The dark skin keeps its own copy of each icon under a "d_" name, which IconContent
     // would have handled and FindTexture does not, so that is done here.
+    //
+    // Everything is cached, including the failures. These are asked for on every repaint,
+    // once per visible row in the asset table, so an uncached lookup is a native call and
+    // a pile of garbage several thousand times a second.
     public static class BuildIcons
     {
 
         private static readonly Dictionary<string, Texture> BY_NAME = new Dictionary<string, Texture>();
+        private static readonly Dictionary<BuildTarget, Texture> BY_PLATFORM = new Dictionary<BuildTarget, Texture>();
+        private static readonly Dictionary<BuildAssetCategory, Texture> BY_CATEGORY = new Dictionary<BuildAssetCategory, Texture>();
 
         private static bool _wasProSkin = EditorGUIUtility.isProSkin;
 
         // Every cached icon is the wrong one after a theme change, and nothing else would
-        // notice, so the cache watches for it itself.
+        // notice, so the cache watches for it itself. Because the whole cache is dropped
+        // then, entries do not need to be keyed by skin, which keeps Named allocation free.
         [InitializeOnLoadMethod]
         private static void WatchSkin() => EditorApplication.update += ForgetOnSkinChange;
 
@@ -41,22 +48,23 @@ namespace MultiPlatformBuilder
         {
             if (string.IsNullOrEmpty(name)) return null;
 
-            // Keyed by skin as well as by name, since the two skins have different icons
-            // under the same name and the theme can change without anything here rebuilding.
-            bool dark = EditorGUIUtility.isProSkin;
-            string key = dark ? $"d:{name}" : $"l:{name}";
+            // TryGetValue rather than a truthiness test on the value: a name that does not
+            // resolve caches as null and has to count as answered, or every repaint would
+            // ask FindTexture about it again.
+            if (BY_NAME.TryGetValue(name, out Texture cached)) return cached ? cached : null;
 
-            if (BY_NAME.TryGetValue(key, out Texture found) && found) return found;
-
-            Texture icon = dark ? EditorGUIUtility.FindTexture($"d_{name}") : null;
+            Texture icon = EditorGUIUtility.isProSkin ? EditorGUIUtility.FindTexture($"d_{name}") : null;
             icon = icon ? icon : EditorGUIUtility.FindTexture(name);
 
-            BY_NAME[key] = icon;
+            BY_NAME[name] = icon;
             return icon;
         }
 
         // The first of these that exists, so a name that has gone missing in some version of
         // Unity falls back to one that has not rather than to nothing.
+        //
+        // This allocates the params array on every call, so callers on a hot path should go
+        // through Platform or Category, which resolve once and remember the answer.
         public static Texture First(params string[] names)
         {
             foreach (string name in names)
@@ -68,11 +76,32 @@ namespace MultiPlatformBuilder
             return null;
         }
 
-        // Cleared when the skin changes, since every icon in here is the wrong one after
-        // that. Cheap: they are all found again the first time they are drawn.
-        public static void Forget() => BY_NAME.Clear();
+        public static void Forget()
+        {
+            BY_NAME.Clear();
+            BY_PLATFORM.Clear();
+            BY_CATEGORY.Clear();
+        }
 
         public static Texture Platform(BuildTarget target)
+        {
+            if (BY_PLATFORM.TryGetValue(target, out Texture cached)) return cached ? cached : null;
+
+            Texture icon = ResolvePlatform(target);
+            BY_PLATFORM[target] = icon;
+            return icon;
+        }
+
+        public static Texture Category(BuildAssetCategory category)
+        {
+            if (BY_CATEGORY.TryGetValue(category, out Texture cached)) return cached ? cached : null;
+
+            Texture icon = ResolveCategory(category);
+            BY_CATEGORY[category] = icon;
+            return icon;
+        }
+
+        private static Texture ResolvePlatform(BuildTarget target)
         {
             switch (target)
             {
@@ -91,7 +120,7 @@ namespace MultiPlatformBuilder
             }
         }
 
-        public static Texture Category(BuildAssetCategory category)
+        private static Texture ResolveCategory(BuildAssetCategory category)
         {
             switch (category)
             {
