@@ -17,6 +17,7 @@ namespace MultiPlatformBuilder
         [SerializeField] private bool cleanPlatformFolder = true;
         [SerializeField] private bool abortOnFailure = true;
         [SerializeField] private bool revealWhenDone = false;
+        [SerializeField] private bool openReportWhenDone = false;
         [SerializeField] private List<BuildTarget> selectedTargets = new List<BuildTarget>();
 
         public string BuildsRoot { get => buildsRoot; set => buildsRoot = value; }
@@ -28,6 +29,7 @@ namespace MultiPlatformBuilder
         public bool CleanPlatformFolder { get => cleanPlatformFolder; set => cleanPlatformFolder = value; }
         public bool AbortOnFailure { get => abortOnFailure; set => abortOnFailure = value; }
         public bool RevealWhenDone { get => revealWhenDone; set => revealWhenDone = value; }
+        public bool OpenReportWhenDone { get => openReportWhenDone; set => openReportWhenDone = value; }
 
         public bool IsSelected(BuildTarget target) => selectedTargets.Contains(target);
 

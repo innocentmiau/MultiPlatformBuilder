@@ -40,11 +40,16 @@ namespace MultiPlatformBuilder
                 BuildSummary summary = report.summary;
                 bool succeeded = summary.result == BuildResult.Succeeded;
                 string message = succeeded ? string.Empty : $"{summary.totalErrors} error(s)";
-                return new BuildResultEntry(platform.FriendlyName, succeeded, outputPath, summary.totalSize, summary.totalTime, message);
+
+                // The report is only valid right after BuildPlayer returns, the next build
+                // replaces it, so the asset breakdown is extracted here and not later.
+                BuildReportPlatformEntry reportEntry = BuildReportCollector.Collect(report, platform, outputPath, succeeded, message);
+                return new BuildResultEntry(platform.FriendlyName, succeeded, outputPath, summary.totalSize, summary.totalTime, message, reportEntry);
             }
             catch (Exception exception)
             {
-                return new BuildResultEntry(platform.FriendlyName, false, outputPath, 0UL, TimeSpan.Zero, exception.Message);
+                BuildReportPlatformEntry reportEntry = BuildReportCollector.Failed(platform, outputPath, exception.Message);
+                return new BuildResultEntry(platform.FriendlyName, false, outputPath, 0UL, TimeSpan.Zero, exception.Message, reportEntry);
             }
         }
 

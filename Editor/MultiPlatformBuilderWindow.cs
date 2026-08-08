@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -89,6 +90,7 @@ namespace MultiPlatformBuilder
             settings.CleanPlatformFolder = EditorGUILayout.Toggle(new GUIContent("Clean Before Build", "Deletes only this platform's output folder before building it, other platform folders are untouched."), settings.CleanPlatformFolder);
             settings.AbortOnFailure = EditorGUILayout.Toggle("Abort On Failure", settings.AbortOnFailure);
             settings.RevealWhenDone = EditorGUILayout.Toggle("Reveal When Done", settings.RevealWhenDone);
+            settings.OpenReportWhenDone = EditorGUILayout.Toggle(new GUIContent("Open Report When Done", $"Opens the Build Report window after building. The report is saved after every build either way, the last {BuildReportStorage.MAX_STORED_BUILDS} are kept."), settings.OpenReportWhenDone);
         }
 
         private static void DrawVersionSection()
@@ -143,6 +145,8 @@ namespace MultiPlatformBuilder
                 if (GUILayout.Button("Build Selected", GUILayout.Height(BUILD_BUTTON_HEIGHT)))
                     EditorApplication.delayCall += RunSelectedBuilds;
             }
+
+            if (GUILayout.Button("Open Build Report")) BuildReportWindow.Open();
         }
 
         private void DrawResultsSection()
@@ -155,7 +159,7 @@ namespace MultiPlatformBuilder
             {
                 EditorGUILayout.BeginHorizontal();
                 string status = entry.Succeeded ? "Success" : $"Failed ({entry.Message})";
-                EditorGUILayout.LabelField($"{entry.PlatformName}: {status} | {FormatSize(entry.TotalSizeBytes)} | {entry.Duration.TotalSeconds:F1}s");
+                EditorGUILayout.LabelField($"{entry.PlatformName}: {status} | {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)} | {entry.Duration.TotalSeconds:F1}s");
                 if (GUILayout.Button("Reveal", GUILayout.Width(REVEAL_BUTTON_WIDTH))) EditorUtility.RevealInFinder(entry.OutputPath);
                 EditorGUILayout.EndHorizontal();
                 EditorGUILayout.LabelField(entry.OutputPath, EditorStyles.miniLabel);
@@ -189,8 +193,28 @@ namespace MultiPlatformBuilder
                 EditorUtility.ClearProgressBar();
             }
 
+            string recordId = SaveBuildReport();
+
             if (settings.RevealWhenDone) RevealParentFolder();
+            if (settings.OpenReportWhenDone) BuildReportWindow.Open(recordId);
             Repaint();
+        }
+
+        // Written after every run regardless of the toggle, so a report is always there to
+        // open later even when the window was closed in between.
+        private string SaveBuildReport()
+        {
+            List<BuildReportPlatformEntry> platforms = new List<BuildReportPlatformEntry>();
+            foreach (BuildResultEntry entry in _results)
+                platforms.Add(entry.Report);
+
+            if (platforms.Count == 0) return null;
+
+            string recordId = BuildReportStorage.NewRecordId();
+            BuildReportRecord record = new BuildReportRecord(recordId, DateTime.UtcNow.Ticks, PlayerSettings.productName, PlayerSettings.bundleVersion, platforms);
+            BuildReportStorage.Save(record);
+
+            return recordId;
         }
 
         private void RevealParentFolder()
@@ -233,14 +257,6 @@ namespace MultiPlatformBuilder
                     selected.Add(platform);
 
             return selected;
-        }
-
-        private static string FormatSize(ulong bytes)
-        {
-            if (bytes >= 1073741824UL) return $"{bytes / 1073741824f:F2} GB";
-            if (bytes >= 1048576UL) return $"{bytes / 1048576f:F1} MB";
-            if (bytes >= 1024UL) return $"{bytes / 1024f:F1} KB";
-            return $"{bytes} B";
         }
     }
 }

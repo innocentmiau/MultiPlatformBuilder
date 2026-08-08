@@ -56,6 +56,7 @@ namespace MultiPlatformBuilder
         private readonly ulong _totalSizeBytes;
         private readonly TimeSpan _duration;
         private readonly string _message;
+        private readonly BuildReportPlatformEntry _report;
 
         public string PlatformName => _platformName;
         public bool Succeeded => _succeeded;
@@ -63,8 +64,9 @@ namespace MultiPlatformBuilder
         public ulong TotalSizeBytes => _totalSizeBytes;
         public TimeSpan Duration => _duration;
         public string Message => _message;
+        public BuildReportPlatformEntry Report => _report;
 
-        public BuildResultEntry(string platformName, bool succeeded, string outputPath, ulong totalSizeBytes, TimeSpan duration, string message)
+        public BuildResultEntry(string platformName, bool succeeded, string outputPath, ulong totalSizeBytes, TimeSpan duration, string message, BuildReportPlatformEntry report)
         {
             _platformName = platformName;
             _succeeded = succeeded;
@@ -72,6 +74,7 @@ namespace MultiPlatformBuilder
             _totalSizeBytes = totalSizeBytes;
             _duration = duration;
             _message = message;
+            _report = report;
         }
     }
 

@@ -30,7 +30,7 @@ Settings are saved per project in `ProjectSettings/MultiPlatformBuilder.asset`.
    templates. The preview section shows the resolved output path per platform.
 4. (Optional) Toggle the options: development build, clean the platform folder
    before building, abort the sequence on the first failure, reveal the output
-   folder when done.
+   folder when done, open the build report when done.
 5. (Optional) Use the version section to bump the last component of the app
    version (for example `0.1.5` to `0.1.6`).
 6. Click **Build Selected**.
@@ -44,3 +44,56 @@ build's folder in the file browser.
 Note: the active build target is left untouched between builds to avoid domain
 reloads, so platform specific `#if` code is compiled for the active target, not
 the target being built.
+
+## Build report
+
+Unity hands back a `BuildReport` when a build finishes, and its `packedAssets`
+list describes every object that was serialized into the player, along with the
+source asset each one came from. Multi-Platform Builder reads that list right
+after each build (it only stays valid until the next one runs), groups the
+objects by source asset and stores the result.
+
+### Opening the report
+
+Open the window from **Tools > Build > Build Report**, from the **Open Build
+Report** button in the builder window, or automatically after a build by
+enabling **Open Report When Done**.
+
+The build dropdown at the top picks which stored build to look at. Below it,
+one tab per platform that was built, so a Linux only build shows a single tab.
+
+### Reading the table
+
+**Size By Type** totals the build per category (texture, mesh, audio, script and
+so on), which is usually the fastest way to see where the weight is.
+
+The table below lists one row per source asset:
+
+- **File** - the asset file name, hover it for the full project path.
+- **Type** - the category the asset was sorted into.
+- **Size** - the packed size, which is what the asset actually costs in the
+  build after compression settings and import settings are applied. This is not
+  the size of the file on disk in the project.
+- **Focus** - selects and pings the asset in the Project window.
+
+Click a column header to sort by it, click again to flip the direction. The
+default is size descending. The toolbar has a type filter and a search field,
+and **Copy List To Clipboard** exports whatever the table currently shows as
+tab separated values.
+
+### A few things to keep in mind
+
+- One source asset can serialize many objects into the build (a prefab brings
+  its components, a model brings meshes). All of them are summed into that
+  asset's single row, and the tooltip shows how many objects it was.
+- Rows named `(built-in ...)` are objects with no source asset, such as engine
+  built-in resources and generated data. They cannot be focused.
+- Scripts appear as small `MonoScript` entries. The real cost of code is in the
+  managed assemblies, not in these rows.
+
+### Where reports are stored
+
+Reports are written to `Library/MultiPlatformBuilder/BuildReports` as JSON, one
+file per build plus an `index.json`. The last 10 builds are kept and older ones
+are deleted automatically. `Library` is not version controlled but does survive
+restarting the editor, so reports stay available between sessions.
