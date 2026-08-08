@@ -32,7 +32,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.7.0
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.8.0
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -40,7 +40,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.7.0"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.8.0"
   }
 }
 ```

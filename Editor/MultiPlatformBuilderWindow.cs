@@ -31,9 +31,25 @@ namespace MultiPlatformBuilder
             window.minSize = new Vector2(440f, 480f);
         }
 
-        private void OnEnable() => BuildSequenceRunner.Changed += Repaint;
+        private void OnEnable()
+        {
+            BuildSequenceRunner.Changed += Repaint;
+            Undo.undoRedoPerformed += OnUndoRedo;
+        }
 
-        private void OnDisable() => BuildSequenceRunner.Changed -= Repaint;
+        private void OnDisable()
+        {
+            BuildSequenceRunner.Changed -= Repaint;
+            Undo.undoRedoPerformed -= OnUndoRedo;
+        }
+
+        // An undo restores the settings object in memory but nothing writes it back out, so
+        // without this the ProjectSettings file would keep the value that was just undone.
+        private void OnUndoRedo()
+        {
+            MultiPlatformBuilderSettings.instance.SaveSettings();
+            Repaint();
+        }
 
         private void OnGUI()
         {
@@ -88,7 +104,11 @@ namespace MultiPlatformBuilder
                     string label = supported ? platform.FriendlyName : $"{platform.FriendlyName} (module not installed)";
                     bool selected = supported && settings.IsSelected(platform.Target);
                     bool toggled = EditorGUILayout.ToggleLeft(BuildUi.Content(label, BuildIcons.Platform(platform.Target)), selected);
-                    if (toggled != selected) settings.SetSelected(platform.Target, toggled);
+                    if (toggled != selected)
+                    {
+                        Undo.RecordObject(settings, $"{(toggled ? "Select" : "Deselect")} {platform.FriendlyName}");
+                        settings.SetSelected(platform.Target, toggled);
+                    }
                 }
             }
 
@@ -96,30 +116,50 @@ namespace MultiPlatformBuilder
                 EditorGUILayout.LabelField($"Turn on Switch platform per build to also build {BuildPlatformCatalog.SwitchOnlyPlatformNames()}.", EditorStyles.miniLabel);
         }
 
+        // Every control below goes through these two. The window assigns its settings on
+        // every repaint, so recording an undo step unconditionally would push one per frame
+        // and bury the rest of the editor's history. Recording only when the value actually
+        // changed, and before the caller assigns it, is what makes one edit one Ctrl+Z.
+        private static bool UndoableToggle(MultiPlatformBuilderSettings settings, GUIContent content, bool current, string change)
+        {
+            bool next = EditorGUILayout.Toggle(content, current);
+            if (next != current) Undo.RecordObject(settings, change);
+
+            return next;
+        }
+
+        private static string UndoableTextField(MultiPlatformBuilderSettings settings, string label, string current, string change)
+        {
+            string next = EditorGUILayout.TextField(label, current);
+            if (next != current) Undo.RecordObject(settings, change);
+
+            return next;
+        }
+
         private static void DrawOutputSection(MultiPlatformBuilderSettings settings)
         {
             BuildUi.Header("Output", BuildIcons.First("Folder Icon", "FolderOpened Icon"));
 
             EditorGUILayout.BeginHorizontal();
-            settings.BuildsRoot = EditorGUILayout.TextField("Builds Root", settings.BuildsRoot);
+            settings.BuildsRoot = UndoableTextField(settings, "Builds Root", settings.BuildsRoot, "Change Builds Root");
             if (BuildUi.Button(BuildUi.Content("Browse...", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE, GUILayout.Width(BROWSE_BUTTON_WIDTH))) BrowseForRoot(settings);
             EditorGUILayout.EndHorizontal();
 
-            settings.RootIsRelative = EditorGUILayout.Toggle("Relative To Project", settings.RootIsRelative);
-            settings.ParentFolderTemplate = EditorGUILayout.TextField("Parent Folder", settings.ParentFolderTemplate);
-            settings.PlatformFolderTemplate = EditorGUILayout.TextField("Platform Folder", settings.PlatformFolderTemplate);
-            settings.ExecutableNameTemplate = EditorGUILayout.TextField("Executable Name", settings.ExecutableNameTemplate);
+            settings.RootIsRelative = UndoableToggle(settings, new GUIContent("Relative To Project"), settings.RootIsRelative, "Change Relative To Project");
+            settings.ParentFolderTemplate = UndoableTextField(settings, "Parent Folder", settings.ParentFolderTemplate, "Change Parent Folder");
+            settings.PlatformFolderTemplate = UndoableTextField(settings, "Platform Folder", settings.PlatformFolderTemplate, "Change Platform Folder");
+            settings.ExecutableNameTemplate = UndoableTextField(settings, "Executable Name", settings.ExecutableNameTemplate, "Change Executable Name");
             EditorGUILayout.LabelField("Placeholders: %VERSION%, %PLATFORM%, %PRODUCT%", EditorStyles.miniLabel);
         }
 
         private static void DrawOptionsSection(MultiPlatformBuilderSettings settings)
         {
             BuildUi.Header("Options", BuildIcons.First("Settings", "_Popup"));
-            settings.DevelopmentBuild = EditorGUILayout.Toggle("Development Build", settings.DevelopmentBuild);
-            settings.CleanPlatformFolder = EditorGUILayout.Toggle(new GUIContent("Clean Before Build", "Deletes only this platform's output folder before building it, other platform folders are untouched."), settings.CleanPlatformFolder);
-            settings.AbortOnFailure = EditorGUILayout.Toggle("Abort On Failure", settings.AbortOnFailure);
-            settings.RevealWhenDone = EditorGUILayout.Toggle("Reveal When Done", settings.RevealWhenDone);
-            settings.OpenReportWhenDone = EditorGUILayout.Toggle(new GUIContent("Open Report When Done", $"Opens the Build Report window after building. The report is saved after every build either way, the last {BuildReportStorage.MAX_STORED_BUILDS} are kept."), settings.OpenReportWhenDone);
+            settings.DevelopmentBuild = UndoableToggle(settings, new GUIContent("Development Build"), settings.DevelopmentBuild, "Change Development Build");
+            settings.CleanPlatformFolder = UndoableToggle(settings, new GUIContent("Clean Before Build", "Deletes only this platform's output folder before building it, other platform folders are untouched."), settings.CleanPlatformFolder, "Change Clean Before Build");
+            settings.AbortOnFailure = UndoableToggle(settings, new GUIContent("Abort On Failure"), settings.AbortOnFailure, "Change Abort On Failure");
+            settings.RevealWhenDone = UndoableToggle(settings, new GUIContent("Reveal When Done"), settings.RevealWhenDone, "Change Reveal When Done");
+            settings.OpenReportWhenDone = UndoableToggle(settings, new GUIContent("Open Report When Done", $"Opens the Build Report window after building. The report is saved after every build either way, the last {BuildReportStorage.MAX_STORED_BUILDS} are kept."), settings.OpenReportWhenDone, "Change Open Report When Done");
 
             DrawSwitchPlatformOption(settings);
             DrawAndroidOptions(settings);
@@ -150,7 +190,9 @@ namespace MultiPlatformBuilder
         private static void DrawSwitchPlatformOption(MultiPlatformBuilderSettings settings)
         {
             EditorGUILayout.BeginHorizontal();
-            settings.SwitchPlatformPerBuild = EditorGUILayout.ToggleLeft("Switch platform per build (slower, accurate)", settings.SwitchPlatformPerBuild, GUILayout.Width(SWITCH_TOGGLE_WIDTH));
+            bool nextSwitch = EditorGUILayout.ToggleLeft("Switch platform per build (slower, accurate)", settings.SwitchPlatformPerBuild, GUILayout.Width(SWITCH_TOGGLE_WIDTH));
+            if (nextSwitch != settings.SwitchPlatformPerBuild) Undo.RecordObject(settings, "Change Switch Platform Per Build");
+            settings.SwitchPlatformPerBuild = nextSwitch;
             GUILayout.Label(new GUIContent("?", SWITCH_EXPLANATION), EditorStyles.miniButton, GUILayout.Width(HELP_ICON_WIDTH));
             GUILayout.FlexibleSpace();
             EditorGUILayout.EndHorizontal();
@@ -159,7 +201,9 @@ namespace MultiPlatformBuilder
 
             string activeName = BuildPlatformCatalog.FriendlyName(EditorUserBuildSettings.activeBuildTarget);
             EditorGUI.indentLevel++;
-            settings.RestoreActiveTargetWhenDone = EditorGUILayout.ToggleLeft(new GUIContent($"Switch back to {activeName} when done", $"Puts the editor back on {activeName} after the last build, so you carry on where you left off. Costs one more switch and reimport."), settings.RestoreActiveTargetWhenDone);
+            bool nextRestore = EditorGUILayout.ToggleLeft(new GUIContent($"Switch back to {activeName} when done", $"Puts the editor back on {activeName} after the last build, so you carry on where you left off. Costs one more switch and reimport."), settings.RestoreActiveTargetWhenDone);
+            if (nextRestore != settings.RestoreActiveTargetWhenDone) Undo.RecordObject(settings, "Change Switch Back When Done");
+            settings.RestoreActiveTargetWhenDone = nextRestore;
             EditorGUI.indentLevel--;
         }
 
@@ -186,6 +230,11 @@ namespace MultiPlatformBuilder
 
         private static void ApplyBumpedVersion(string newVersion)
         {
+            // The version lives in Player Settings rather than in this package, so undoing
+            // the bump means recording Unity's own object, not ours.
+            PlayerSettings[] playerSettings = Resources.FindObjectsOfTypeAll<PlayerSettings>();
+            if (playerSettings.Length > 0) Undo.RecordObject(playerSettings[0], "Increase App Version");
+
             PlayerSettings.bundleVersion = newVersion;
 
             // Flushes the dirty PlayerSettings to ProjectSettings.asset right away instead of
@@ -268,6 +317,8 @@ namespace MultiPlatformBuilder
             picked = picked.Replace('\\', '/');
             string projectRoot = BuildPathResolver.ProjectRoot;
             bool underProject = picked.StartsWith(projectRoot);
+
+            Undo.RecordObject(settings, "Change Builds Root");
 
             // Keep the stored path relative only when it actually lives under the project.
             settings.RootIsRelative = settings.RootIsRelative && underProject;

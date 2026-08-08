@@ -5,6 +5,19 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-08-09
+
+### Added
+
+- Undo support in both tool windows. Every build setting, the platform checkboxes, the builds root picker, the version bump and pinning a build in the comparison are all recorded, so Ctrl+Z steps back through them.
+- Undoing a setting writes the restored value back to `ProjectSettings/MultiPlatformBuilder.asset`, so the file never keeps a value that was just undone.
+
+### Notes
+
+- Undo steps are only recorded when a control actually changes, since the window assigns its settings on every repaint and recording unconditionally would push a step per frame.
+- Sorting, searching, changing tab and navigating folders in the report are deliberately not recorded. They are ways of looking at a report rather than changes to one, and putting them on the undo stack would bury real work.
+- Appearance settings under Preferences are not undoable. They live in EditorPrefs, which the undo system cannot see, the same as Unity's own preferences.
+
 ## [1.7.0] - 2026-08-08
 
 ### Added

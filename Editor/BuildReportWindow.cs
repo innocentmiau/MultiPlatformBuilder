@@ -88,8 +88,12 @@ namespace MultiPlatformBuilder
 
         private void OnEnable()
         {
+            Undo.undoRedoPerformed += Repaint;
+
             if (_index == null) Reload(_record?.Id);
         }
+
+        private void OnDisable() => Undo.undoRedoPerformed -= Repaint;
 
         private void Reload(string recordId)
         {
@@ -661,8 +665,13 @@ namespace MultiPlatformBuilder
         private bool IsPinned(string id) => id == pinnedFirst || id == pinnedSecond;
 
         // Unpinning the baseline promotes the second pin so the slots never leave a hole.
+        //
+        // Pinning is recorded for undo, unlike sorting, searching or changing tab. Those are
+        // ways of looking at the report rather than changes to it, and putting them on the
+        // undo stack would bury real work behind a run of view changes.
         private void TogglePin(string id)
         {
+            Undo.RecordObject(this, "Pin Build");
             if (id == pinnedFirst)
             {
                 pinnedFirst = pinnedSecond;
@@ -687,6 +696,7 @@ namespace MultiPlatformBuilder
 
         private void ClearPins()
         {
+            Undo.RecordObject(this, "Clear Pins");
             pinnedFirst = string.Empty;
             pinnedSecond = string.Empty;
         }
@@ -828,8 +838,8 @@ namespace MultiPlatformBuilder
             GUI.Label(focusRect, string.Empty);
         }
 
-        private string HeaderLabel(string title, BuildReportSortColumn column) =>
-            _sortColumn == column ? $"{title} {(_sortAscending ? "▲" : "▼")}" : title;
+        private string HeaderLabel(string text, BuildReportSortColumn column) =>
+            _sortColumn == column ? $"{text} {(_sortAscending ? "▲" : "▼")}" : text;
 
         private void ToggleSort(BuildReportSortColumn column)
         {

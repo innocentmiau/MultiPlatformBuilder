@@ -42,6 +42,28 @@ Each result row shows the platform, success or failure, the total build size and
 the duration, plus the resolved output path. The **Reveal** button opens that
 build's folder in the file browser.
 
+## Undo
+
+Ctrl+Z steps back through changes made in the two tool windows: any build
+option, the platform checkboxes, the builds root, the version bump and pinning a
+build in the comparison.
+
+A step is only recorded when a control actually changes value. The window
+assigns its settings on every repaint, so recording every assignment would push
+a step per frame and bury the rest of the editor's history.
+
+Undoing a setting also writes the restored value back to
+`ProjectSettings/MultiPlatformBuilder.asset`. Without that the object in memory
+would go back while the file on disk kept the value that was just undone.
+
+Two things are deliberately left out:
+
+- **Looking at a report.** Sorting, searching, changing tab and walking into
+  folders are ways of viewing a report rather than changes to one, and would
+  bury real work behind a run of view changes.
+- **Appearance settings.** Those live in EditorPrefs, which the undo system
+  cannot see. Unity's own preferences behave the same way.
+
 ## Icons and button colours
 
 Both windows draw Unity's own icons next to the platforms, the asset types and
