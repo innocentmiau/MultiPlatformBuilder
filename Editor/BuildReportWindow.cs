@@ -27,9 +27,9 @@ namespace MultiPlatformBuilder
         private const float CATEGORY_LABEL_WIDTH = 90f;
         private const float CATEGORY_SIZE_WIDTH = 80f;
         private const float CATEGORY_BAR_HEIGHT = 14f;
-        private const float BUILD_POPUP_WIDTH = 320f;
-        private const float SEARCH_FIELD_WIDTH = 220f;
-        private const float CATEGORY_FILTER_WIDTH = 100f;
+        private const float BUILD_POPUP_WIDTH = 220f;
+        private const float SEARCH_FIELD_WIDTH = 140f;
+        private const float CATEGORY_FILTER_WIDTH = 90f;
         private const int ALL_CATEGORIES = -1;
         private const float MAX_LAYOUT_SIZE = 100000f;
         private const float PIN_COLUMN_WIDTH = 30f;
@@ -117,8 +117,10 @@ namespace MultiPlatformBuilder
 
             for (int i = 0; i < index.Entries.Count; i++)
             {
+                // Short enough to fit the popup without the platform list pushing the size
+                // off the end, the full detail is in the summary below anyway.
                 BuildReportIndexEntry entry = index.Entries[i];
-                labels[i] = $"{entry.LocalTimestamp:yyyy-MM-dd HH:mm}  v{entry.ProductVersion}  [{entry.PlatformSummary}]  {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)}";
+                labels[i] = $"{entry.LocalTimestamp:MMM dd HH:mm}  v{entry.ProductVersion}  {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)}";
             }
 
             return labels;
@@ -133,6 +135,14 @@ namespace MultiPlatformBuilder
         }
 
         private void OnGUI()
+        {
+            using (new BuildUi.IconScope(BuildUiSettings.IconSize))
+            {
+                DrawWindow();
+            }
+        }
+
+        private void DrawWindow()
         {
             _rightAlignedLabel ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleRight };
 
@@ -187,12 +197,12 @@ namespace MultiPlatformBuilder
 
         private void DrawViewTabs(BuildReportPlatformEntry platform)
         {
-            string[] tabs = new string[]
+            GUIContent[] tabs = new GUIContent[]
             {
-                $"Assets ({platform.Assets.Count})",
-                "Folders",
-                $"Output Files ({platform.OutputFiles.Count})",
-                $"Build Steps ({platform.Steps.Count})"
+                BuildUi.Content($"Assets ({platform.Assets.Count})", BuildIcons.First("DefaultAsset Icon", "Prefab Icon")),
+                BuildUi.Content("Folders", BuildIcons.Named("Folder Icon")),
+                BuildUi.Content($"Output Files ({platform.OutputFiles.Count})", BuildIcons.First("BuildSettings.Standalone.Small", "TextAsset Icon")),
+                BuildUi.Content($"Build Steps ({platform.Steps.Count})", BuildIcons.First("UnityEditor.ProfilerWindow", "WaitSpin00"))
             };
 
             EditorGUI.BeginChangeCheck();
@@ -234,7 +244,7 @@ namespace MultiPlatformBuilder
             // Descending is the primary action for a folder, so the whole name is the button.
             if (isFolder)
             {
-                if (GUILayout.Button(new GUIContent(label, tooltip), EditorStyles.miniButtonLeft)) EnterFolder(pingPath);
+                if (BuildUi.Button(BuildUi.Content(label, tooltip, BuildIcons.Named("Folder Icon")), BuildUi.PRIMARY, EditorStyles.miniButtonLeft)) EnterFolder(pingPath);
             }
             else
             {
@@ -252,7 +262,7 @@ namespace MultiPlatformBuilder
 
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(pingPath)))
             {
-                if (GUILayout.Button("Focus", EditorStyles.miniButton, GUILayout.Width(FOCUS_COLUMN_WIDTH))) FocusPath(pingPath);
+                if (BuildUi.Button(BuildUi.Content("Focus", null), BuildUi.GENTLE, EditorStyles.miniButton, GUILayout.Width(FOCUS_COLUMN_WIDTH))) FocusPath(pingPath);
             }
 
             EditorGUILayout.EndHorizontal();
@@ -483,8 +493,8 @@ namespace MultiPlatformBuilder
                 if (EditorGUI.EndChangeCheck()) LoadSelectedBuild();
             }
 
-            if (GUILayout.Button("Refresh", EditorStyles.toolbarButton)) Reload(_record?.Id);
-            if (GUILayout.Button("Clear", EditorStyles.toolbarButton)) ClearStoredReports();
+            if (BuildUi.Button(BuildUi.Content("Refresh", BuildIcons.Named("Refresh")), BuildUi.GENTLE, EditorStyles.toolbarButton)) Reload(_record?.Id);
+            if (BuildUi.Button(BuildUi.Content("Clear", "Delete every stored build report.", BuildIcons.First("TreeEditor.Trash", "d_winbtn_win_close")), BuildUi.DESTRUCTIVE, EditorStyles.toolbarButton)) ClearStoredReports();
 
             GUILayout.FlexibleSpace();
 
@@ -497,7 +507,8 @@ namespace MultiPlatformBuilder
                 if (EditorGUI.EndChangeCheck()) RebuildVisibleAssets();
             }
 
-            if (GUILayout.Button(compareMode ? "Close" : "Show All", EditorStyles.toolbarButton, GUILayout.Width(SHOW_ALL_BUTTON_WIDTH))) ToggleCompareMode();
+            GUIContent showAll = BuildUi.Content(compareMode ? "Close" : "Show All", "Compare the stored builds against each other.", BuildIcons.First("UnityEditor.AnimationWindow", "VerticalLayoutGroup Icon"));
+            if (BuildUi.Button(showAll, compareMode ? BuildUi.GENTLE : BuildUi.PRIMARY, EditorStyles.toolbarButton, GUILayout.Width(SHOW_ALL_BUTTON_WIDTH))) ToggleCompareMode();
 
             EditorGUILayout.EndHorizontal();
         }
@@ -568,7 +579,7 @@ namespace MultiPlatformBuilder
             EditorGUILayout.Space();
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(pinnedFirst) && string.IsNullOrEmpty(pinnedSecond)))
             {
-                if (GUILayout.Button("Clear Pins")) ClearPins();
+                if (BuildUi.Button(BuildUi.Content("Clear Pins", null), BuildUi.GENTLE)) ClearPins();
             }
 
             EditorGUILayout.HelpBox("Pin a build to park it at the top. The first pin stays as the baseline, pinning another build swaps it into the second slot so you can compare the baseline against each build in turn.", MessageType.None);
@@ -600,13 +611,14 @@ namespace MultiPlatformBuilder
             EditorGUILayout.BeginHorizontal();
 
             string pinLabel = entry.Id == pinnedFirst ? "1" : (entry.Id == pinnedSecond ? "2" : "-");
-            if (GUILayout.Button(pinLabel, EditorStyles.miniButton, GUILayout.Width(PIN_COLUMN_WIDTH))) TogglePin(entry.Id);
+            Color pinTint = IsPinned(entry.Id) ? BuildUi.CAUTION : Color.white;
+            if (BuildUi.Button(BuildUi.Content(pinLabel, "Pin this build to the top to compare against it.", null), pinTint, EditorStyles.miniButton, GUILayout.Width(PIN_COLUMN_WIDTH))) TogglePin(entry.Id);
 
             GUILayout.Label($"{entry.LocalTimestamp:yyyy-MM-dd HH:mm}  v{entry.ProductVersion}", rowIndex < 2 && IsPinned(entry.Id) ? EditorStyles.boldLabel : EditorStyles.label);
             GUILayout.Label(size < 0L ? "not built" : BuildSizeUtility.FormatSize(size), _rightAlignedLabel, GUILayout.Width(COMPARE_SIZE_WIDTH));
             DrawDelta(size, sizeBelow);
 
-            if (GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(COMPARE_OPEN_WIDTH))) OpenBuild(entry.Id);
+            if (BuildUi.Button(BuildUi.Content("Open", null), BuildUi.GENTLE, EditorStyles.miniButton, GUILayout.Width(COMPARE_OPEN_WIDTH))) OpenBuild(entry.Id);
 
             EditorGUILayout.EndHorizontal();
         }
@@ -686,6 +698,16 @@ namespace MultiPlatformBuilder
             LoadSelectedBuild();
         }
 
+        // Reports store the platform name rather than the build target, so the icon is
+        // matched back through the catalog by name.
+        private static Texture PlatformIcon(string platformName)
+        {
+            foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.PLATFORMS)
+                if (platform.FriendlyName == platformName) return BuildIcons.Platform(platform.Target);
+
+            return null;
+        }
+
         // Cached because the comparison view asks for it on every repaint and answering
         // means walking every stored build.
         private List<string> ComparePlatformNames()
@@ -732,9 +754,9 @@ namespace MultiPlatformBuilder
         {
             if (_record.Platforms.Count <= 1) return;
 
-            string[] tabs = new string[_record.Platforms.Count];
+            GUIContent[] tabs = new GUIContent[_record.Platforms.Count];
             for (int i = 0; i < _record.Platforms.Count; i++)
-                tabs[i] = _record.Platforms[i].PlatformName;
+                tabs[i] = BuildUi.Content(_record.Platforms[i].PlatformName, PlatformIcon(_record.Platforms[i].PlatformName));
 
             EditorGUI.BeginChangeCheck();
             _selectedPlatform = GUILayout.Toolbar(_selectedPlatform, tabs);
@@ -761,8 +783,8 @@ namespace MultiPlatformBuilder
             EditorGUILayout.LabelField(platform.OutputPath, EditorStyles.miniLabel);
 
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Reveal Output")) EditorUtility.RevealInFinder(platform.OutputPath);
-            if (GUILayout.Button("Copy List To Clipboard")) CopyVisibleToClipboard();
+            if (BuildUi.Button(BuildUi.Content("Reveal Output", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE)) EditorUtility.RevealInFinder(platform.OutputPath);
+            if (BuildUi.Button(BuildUi.Content("Copy List To Clipboard", BuildIcons.First("Clipboard", "TextAsset Icon")), BuildUi.GENTLE)) CopyVisibleToClipboard();
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.EndVertical();
@@ -844,13 +866,13 @@ namespace MultiPlatformBuilder
             ColumnRects(rowRect, out Rect nameRect, out Rect typeRect, out Rect sizeRect, out Rect focusRect);
 
             string tooltip = asset.IsBuiltIn ? $"{asset.TypeName}, {asset.ObjectCount} object(s) with no source asset" : $"{asset.AssetPath}\n{asset.TypeName}, {asset.ObjectCount} object(s)";
-            GUI.Label(nameRect, new GUIContent(asset.FileName, tooltip));
+            GUI.Label(nameRect, BuildUi.Content(asset.FileName, tooltip, BuildIcons.Category(asset.Category)));
             GUI.Label(typeRect, BuildSizeUtility.FriendlyName(asset.Category), EditorStyles.miniLabel);
             GUI.Label(sizeRect, BuildSizeUtility.FormatSize(asset.SizeBytes), _rightAlignedLabel);
 
             using (new EditorGUI.DisabledScope(asset.IsBuiltIn))
             {
-                if (GUI.Button(focusRect, "Focus", EditorStyles.miniButton)) FocusAsset(asset);
+                if (BuildUi.Button(focusRect, BuildUi.Content("Focus", "Select and ping this asset in the Project window.", null), BuildUi.GENTLE, EditorStyles.miniButton)) FocusAsset(asset);
             }
         }
 
@@ -955,9 +977,11 @@ namespace MultiPlatformBuilder
         private static Color BarFillColor() => EditorGUIUtility.isProSkin ? new Color(.36f, .61f, .84f, 1f) : new Color(.24f, .48f, .74f, 1f);
 
         // A bigger build is the bad outcome here, so growth reads red and shrinking green.
-        private static Color GrowthColor() => EditorGUIUtility.isProSkin ? new Color(.94f, .49f, .45f, 1f) : new Color(.72f, .16f, .12f, 1f);
+        // These are text colours rather than button tints, so the light skin needs darker
+        // versions of the same two hues the buttons use to stay readable on a pale strip.
+        private static Color GrowthColor() => EditorGUIUtility.isProSkin ? BuildUi.DESTRUCTIVE : new Color(.72f, .16f, .12f, 1f);
 
-        private static Color ShrinkColor() => EditorGUIUtility.isProSkin ? new Color(.51f, .82f, .48f, 1f) : new Color(.16f, .55f, .18f, 1f);
+        private static Color ShrinkColor() => EditorGUIUtility.isProSkin ? BuildUi.GENTLE : new Color(.16f, .55f, .18f, 1f);
 
         // One folder in the drill down. Size and count are cumulative, every asset adds its
         // bytes to each folder on the way down, so a folder always reports everything under it.

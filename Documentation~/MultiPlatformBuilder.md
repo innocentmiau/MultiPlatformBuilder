@@ -42,6 +42,43 @@ Each result row shows the platform, success or failure, the total build size and
 the duration, plus the resolved output path. The **Reveal** button opens that
 build's folder in the file browser.
 
+## Icons and button colours
+
+Both windows draw Unity's own icons next to the platforms, the asset types and
+the actions, and tint the buttons by what they do:
+
+- **Blue** is the button the window exists for, such as Build Selected.
+- **Green** only looks, opens or reveals, and never changes anything.
+- **Yellow** changes something outside the window, such as writing a new version
+  into Player Settings.
+- **Red** deletes something, such as cancelling a run or clearing the reports.
+
+The tint goes on through `GUI.backgroundColor`, which multiplies the button's
+own background rather than replacing it, so it reads as a wash and the buttons
+still look like the rest of the editor.
+
+Breadcrumbs and sortable column headers are deliberately left untinted. They are
+navigation rather than actions, and colouring them would make the colours mean
+less everywhere else.
+
+All of it is adjustable under **Preferences > Multi-Platform Builder**, reachable
+from **Appearance...** in the builder options:
+
+- **Icons** on or off, and **Icon size**.
+- **Button colours** on or off.
+- **Button height** for the main action buttons.
+- A preview of all four meanings, and a reset to defaults.
+
+These live in EditorPrefs rather than the project settings, since they are how
+one person likes their editor rather than anything about the project, so they
+follow you between projects and are never committed.
+
+Icon size is a cap rather than a scale. Unity's editor icons come in several
+native sizes, some of them 64 pixels, and an IMGUI control sizes itself to fit
+its content, so an uncapped icon makes the button around it enormous. Both
+windows draw inside a scope that caps every icon, which is why a missing or
+oversized icon can never change a control's height.
+
 ## Switch platform per build
 
 By default the active build target is left untouched between builds to avoid

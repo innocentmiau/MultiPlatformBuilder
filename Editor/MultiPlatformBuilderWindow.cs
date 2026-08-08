@@ -10,9 +10,10 @@ namespace MultiPlatformBuilder
         private const float BROWSE_BUTTON_WIDTH = 70f;
         private const float INCREASE_BUTTON_WIDTH = 150f;
         private const float REVEAL_BUTTON_WIDTH = 60f;
-        private const float BUILD_BUTTON_HEIGHT = 30f;
+        private const float PRIMARY_BUTTON_EXTRA = 8f;
         private const float SWITCH_TOGGLE_WIDTH = 280f;
         private const float HELP_ICON_WIDTH = 16f;
+        private const float APPEARANCE_TOGGLE_WIDTH = 120f;
 
         private const string SWITCH_EXPLANATION =
             "Unity only defines the scripting symbols of the platform the editor is currently set to, and building another platform does not change them.\n\n" +
@@ -35,6 +36,14 @@ namespace MultiPlatformBuilder
         private void OnDisable() => BuildSequenceRunner.Changed -= Repaint;
 
         private void OnGUI()
+        {
+            using (new BuildUi.IconScope(BuildUiSettings.IconSize))
+            {
+                DrawWindow();
+            }
+        }
+
+        private void DrawWindow()
         {
             MultiPlatformBuilderSettings settings = MultiPlatformBuilderSettings.instance;
             _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
@@ -65,7 +74,7 @@ namespace MultiPlatformBuilder
 
         private static void DrawPlatformSection(MultiPlatformBuilderSettings settings)
         {
-            EditorGUILayout.LabelField("Platforms", EditorStyles.boldLabel);
+            BuildUi.Header("Platforms", BuildIcons.First("BuildSettings.Standalone.Small", "BuildSettings.Standalone"));
 
             foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.PLATFORMS)
             {
@@ -78,7 +87,7 @@ namespace MultiPlatformBuilder
                 {
                     string label = supported ? platform.FriendlyName : $"{platform.FriendlyName} (module not installed)";
                     bool selected = supported && settings.IsSelected(platform.Target);
-                    bool toggled = EditorGUILayout.ToggleLeft(label, selected);
+                    bool toggled = EditorGUILayout.ToggleLeft(BuildUi.Content(label, BuildIcons.Platform(platform.Target)), selected);
                     if (toggled != selected) settings.SetSelected(platform.Target, toggled);
                 }
             }
@@ -89,11 +98,11 @@ namespace MultiPlatformBuilder
 
         private static void DrawOutputSection(MultiPlatformBuilderSettings settings)
         {
-            EditorGUILayout.LabelField("Output", EditorStyles.boldLabel);
+            BuildUi.Header("Output", BuildIcons.First("Folder Icon", "FolderOpened Icon"));
 
             EditorGUILayout.BeginHorizontal();
             settings.BuildsRoot = EditorGUILayout.TextField("Builds Root", settings.BuildsRoot);
-            if (GUILayout.Button("Browse...", GUILayout.Width(BROWSE_BUTTON_WIDTH))) BrowseForRoot(settings);
+            if (BuildUi.Button(BuildUi.Content("Browse...", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE, GUILayout.Width(BROWSE_BUTTON_WIDTH))) BrowseForRoot(settings);
             EditorGUILayout.EndHorizontal();
 
             settings.RootIsRelative = EditorGUILayout.Toggle("Relative To Project", settings.RootIsRelative);
@@ -105,7 +114,7 @@ namespace MultiPlatformBuilder
 
         private static void DrawOptionsSection(MultiPlatformBuilderSettings settings)
         {
-            EditorGUILayout.LabelField("Options", EditorStyles.boldLabel);
+            BuildUi.Header("Options", BuildIcons.First("Settings", "_Popup"));
             settings.DevelopmentBuild = EditorGUILayout.Toggle("Development Build", settings.DevelopmentBuild);
             settings.CleanPlatformFolder = EditorGUILayout.Toggle(new GUIContent("Clean Before Build", "Deletes only this platform's output folder before building it, other platform folders are untouched."), settings.CleanPlatformFolder);
             settings.AbortOnFailure = EditorGUILayout.Toggle("Abort On Failure", settings.AbortOnFailure);
@@ -114,6 +123,17 @@ namespace MultiPlatformBuilder
 
             DrawSwitchPlatformOption(settings);
             DrawAndroidOptions(settings);
+            DrawAppearanceOptions();
+        }
+
+        // Appearance itself lives in Preferences, this is only the way in. It changes
+        // nothing about the build, so it does not belong among the build options.
+        private static void DrawAppearanceOptions()
+        {
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            if (BuildUi.Button(BuildUi.Content("Appearance...", "Icons, colours and sizes for both windows.", BuildIcons.First("Settings", "_Popup")), BuildUi.GENTLE, EditorStyles.miniButton, GUILayout.Width(APPEARANCE_TOGGLE_WIDTH))) BuildUiSettingsProvider.Open();
+            EditorGUILayout.EndHorizontal();
         }
 
         // buildAppBundle is Unity's own setting rather than one of ours, but it decides
@@ -145,7 +165,7 @@ namespace MultiPlatformBuilder
 
         private static void DrawVersionSection()
         {
-            EditorGUILayout.LabelField("Version", EditorStyles.boldLabel);
+            BuildUi.Header("Version", BuildIcons.First("UnityEditor.VersionControl", "CustomTool"));
 
             string currentVersion = PlayerSettings.bundleVersion;
             string bumpedVersion = BuildVersionUtility.BumpLastComponent(currentVersion);
@@ -154,7 +174,8 @@ namespace MultiPlatformBuilder
             EditorGUILayout.LabelField($"App Version: {currentVersion}");
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(bumpedVersion)))
             {
-                if (GUILayout.Button($"Increase to {bumpedVersion ?? "?"}", GUILayout.Width(INCREASE_BUTTON_WIDTH)))
+                // Caution rather than gentle: this writes to Player Settings, not just here.
+                if (BuildUi.Button(BuildUi.Content($"Increase to {bumpedVersion ?? "?"}", "Writes the new version into Player Settings.", BuildIcons.Named("Toolbar Plus")), BuildUi.CAUTION, GUILayout.Width(INCREASE_BUTTON_WIDTH)))
                     ApplyBumpedVersion(bumpedVersion);
             }
             EditorGUILayout.EndHorizontal();
@@ -177,10 +198,10 @@ namespace MultiPlatformBuilder
             List<BuildPlatformDefinition> selected = SelectedPlatforms(settings);
             if (selected.Count == 0) return;
 
-            EditorGUILayout.LabelField("Preview", EditorStyles.boldLabel);
+            BuildUi.Header("Preview", BuildIcons.First("ViewToolOrbit", "Search Icon"));
 
             foreach (BuildPlatformDefinition platform in selected)
-                EditorGUILayout.LabelField(BuildPathResolver.ResolveOutputPath(settings, platform), EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(BuildUi.Content(BuildPathResolver.ResolveOutputPath(settings, platform), BuildIcons.Platform(platform.Target)), EditorStyles.miniLabel);
         }
 
         private void DrawBuildSection(MultiPlatformBuilderSettings settings)
@@ -201,18 +222,18 @@ namespace MultiPlatformBuilder
             using (new EditorGUI.DisabledScope(!hasScenes || selected.Count == 0))
             {
                 // Deferred so the sequence does not start inside the OnGUI callstack.
-                if (GUILayout.Button("Build Selected", GUILayout.Height(BUILD_BUTTON_HEIGHT)))
+                if (BuildUi.Button(BuildUi.Content("Build Selected", BuildIcons.First("PlayButton", "BuildSettings.Editor.Small")), BuildUi.PRIMARY, GUILayout.Height(BuildUiSettings.ButtonHeight + PRIMARY_BUTTON_EXTRA)))
                     EditorApplication.delayCall += () => BuildSequenceRunner.Start(SelectedPlatforms(MultiPlatformBuilderSettings.instance), MultiPlatformBuilderSettings.instance);
             }
 
-            if (GUILayout.Button("Open Build Report")) BuildReportWindow.Open();
+            if (BuildUi.Button(BuildUi.Content("Open Build Report", BuildIcons.First("UnityEditor.ProfilerWindow", "UnityEditor.ConsoleWindow")), BuildUi.GENTLE)) BuildReportWindow.Open();
         }
 
         private static void DrawRunningSection()
         {
             EditorGUILayout.HelpBox($"Build in progress: {BuildSequenceRunner.CurrentStepLabel()}.\nThe editor may recompile and reload between platforms, that is expected.", MessageType.Info);
 
-            if (GUILayout.Button("Cancel Remaining Builds", GUILayout.Height(BUILD_BUTTON_HEIGHT))) BuildSequenceRunner.Cancel();
+            if (BuildUi.Button(BuildUi.Content("Cancel Remaining Builds", BuildIcons.First("console.warnicon", "d_winbtn_win_close")), BuildUi.DESTRUCTIVE, GUILayout.Height(BuildUiSettings.ButtonHeight + PRIMARY_BUTTON_EXTRA))) BuildSequenceRunner.Cancel();
         }
 
         private static void DrawResultsSection()
@@ -220,14 +241,20 @@ namespace MultiPlatformBuilder
             List<BuildResultSummary> results = BuildSequenceRunner.LastResults();
             if (results.Count == 0) return;
 
-            EditorGUILayout.LabelField("Results", EditorStyles.boldLabel);
+            BuildUi.Header("Results", BuildIcons.First("UnityEditor.ConsoleWindow", "console.infoicon"));
 
             foreach (BuildResultSummary entry in results)
             {
                 EditorGUILayout.BeginHorizontal();
                 string status = entry.Succeeded ? "Success" : $"Failed ({entry.Message})";
-                EditorGUILayout.LabelField($"{entry.PlatformName}: {status} | {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)} | {entry.BuildSeconds:F1}s");
-                if (GUILayout.Button("Reveal", GUILayout.Width(REVEAL_BUTTON_WIDTH))) EditorUtility.RevealInFinder(entry.OutputPath);
+                Texture statusIcon = entry.Succeeded ? BuildIcons.First("TestPassed", "console.infoicon") : BuildIcons.First("TestFailed", "console.erroricon");
+                EditorGUILayout.LabelField(BuildUi.Content($"{entry.PlatformName}: {status} | {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)} | {entry.BuildSeconds:F1}s", statusIcon));
+
+                using (new EditorGUI.DisabledScope(!entry.Succeeded))
+                {
+                    if (BuildUi.Button(BuildUi.Content("Reveal", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE, GUILayout.Width(REVEAL_BUTTON_WIDTH))) EditorUtility.RevealInFinder(entry.OutputPath);
+                }
+
                 EditorGUILayout.EndHorizontal();
                 EditorGUILayout.LabelField(entry.OutputPath, EditorStyles.miniLabel);
             }

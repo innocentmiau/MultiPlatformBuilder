@@ -12,6 +12,7 @@ platform**.
 - Folder drill-down to find which part of the project weighs the most
 - Output file and build step breakdowns, so the whole build is accounted for
 - Optional per-platform switching so every build gets the right platform code
+- Icons and colour coded buttons, both switchable
 - Settings saved per project
 
 ## Requirements
@@ -31,7 +32,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.6.0
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.7.0
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -39,7 +40,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.6.0"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.7.0"
   }
 }
 ```

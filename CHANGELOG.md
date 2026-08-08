@@ -5,6 +5,23 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-08-08
+
+### Added
+
+- Icons and colour coded buttons in both windows, following the same conventions as the MeshesHub package so the two read as one family. Blue for the button a window exists for, green for anything that only looks or reveals, yellow for anything that changes something outside the window, red for anything that deletes.
+- Platform icons on the platform checkboxes, the preview paths and the report's platform tabs, and asset type icons on every row of the asset table.
+- An appearance panel under **Preferences > Multi-Platform Builder** with icons on or off, icon size, button colours on or off, button height, a live preview of all four button meanings and a reset. Stored in EditorPrefs so it follows the person rather than the project, with an **Appearance...** shortcut in the builder options.
+
+### Changed
+
+- The growth and shrink colours in the build comparison now come from the same palette as the buttons.
+- The build dropdown label is shorter and the report toolbar controls narrower, so nothing is pushed off the right edge at the window's minimum width.
+
+### Fixed
+
+- Buttons and tabs with icons no longer stretch to enormous heights. Unity's editor icons are commonly 64 pixels and a control sizes itself to its content, so every window now draws inside an icon size scope that caps them.
+
 ## [1.6.0] - 2026-08-08
 
 ### Added
