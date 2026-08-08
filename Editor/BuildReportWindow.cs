@@ -12,7 +12,7 @@ namespace MultiPlatformBuilder
 
     public enum BuildReportView
     {
-        ASSETS, OUTPUT_FILES, BUILD_STEPS
+        ASSETS, FOLDERS, OUTPUT_FILES, BUILD_STEPS
     }
 
     public class BuildReportWindow : EditorWindow
@@ -42,7 +42,11 @@ namespace MultiPlatformBuilder
         private const float ROLE_LABEL_WIDTH = 150f;
         private const float STEP_TIME_WIDTH = 70f;
         private const float STEP_INDENT = 14f;
+        private const float FOLDER_COUNT_WIDTH = 80f;
+        private const float FOLDER_BAR_WIDTH = 90f;
+        private const string BUILT_IN_FOLDER = "(built-in)";
 
+        [SerializeField] private string folderPath = string.Empty;
         [SerializeField] private BuildReportView view = BuildReportView.ASSETS;
         [SerializeField] private bool compareMode = false;
         [SerializeField] private string pinnedFirst = string.Empty;
@@ -66,6 +70,7 @@ namespace MultiPlatformBuilder
         private Vector2 _scrollPosition;
         private Vector2 _secondaryScrollPosition;
         private GUIStyle _rightAlignedLabel;
+        private FolderNode _folderRoot;
 
         [MenuItem("Tools/Build/Build Report")]
         public static void Open() => Open(null);
@@ -158,6 +163,9 @@ namespace MultiPlatformBuilder
 
             switch (view)
             {
+                case BuildReportView.FOLDERS:
+                    DrawFolders(platform);
+                    break;
                 case BuildReportView.OUTPUT_FILES:
                     DrawOutputFiles(platform);
                     break;
@@ -177,6 +185,7 @@ namespace MultiPlatformBuilder
             string[] tabs = new string[]
             {
                 $"Assets ({platform.Assets.Count})",
+                "Folders",
                 $"Output Files ({platform.OutputFiles.Count})",
                 $"Build Steps ({platform.Steps.Count})"
             };
@@ -184,6 +193,160 @@ namespace MultiPlatformBuilder
             EditorGUI.BeginChangeCheck();
             view = (BuildReportView)GUILayout.Toolbar((int)view, tabs);
             if (EditorGUI.EndChangeCheck()) _secondaryScrollPosition = Vector2.zero;
+        }
+
+        // A drill down rather than a folder picker. You do not know which folder is heavy
+        // until you look, so the view starts at the top and you follow the biggest number
+        // down until you reach whatever is actually responsible.
+        private void DrawFolders(BuildReportPlatformEntry platform)
+        {
+            _folderRoot ??= BuildFolderTree(platform);
+
+            FolderNode node = ResolveCurrentFolder();
+            DrawBreadcrumb(node);
+
+            EditorGUILayout.LabelField($"{BuildSizeUtility.FormatSize(node.SizeBytes)} in {node.AssetCount} assets here and below", EditorStyles.miniLabel);
+
+            long largest = node.LargestChildSize();
+            _secondaryScrollPosition = EditorGUILayout.BeginScrollView(_secondaryScrollPosition);
+
+            foreach (FolderNode child in node.Folders)
+                DrawFolderRow(child.Name + "/", child.Path, child.SizeBytes, largest, $"{child.AssetCount} assets", true, child.Path);
+
+            foreach (BuildReportAssetEntry file in node.Files)
+                DrawFolderRow(file.FileName, file.AssetPath, file.SizeBytes, largest, BuildSizeUtility.FriendlyName(file.Category), false, file.IsBuiltIn ? string.Empty : file.AssetPath);
+
+            if (node.Folders.Count == 0 && node.Files.Count == 0)
+                EditorGUILayout.LabelField("Nothing from this folder ended up in the build.", EditorStyles.miniLabel);
+
+            EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawFolderRow(string label, string tooltip, long sizeBytes, long largest, string detail, bool isFolder, string pingPath)
+        {
+            EditorGUILayout.BeginHorizontal();
+
+            // Descending is the primary action for a folder, so the whole name is the button.
+            if (isFolder)
+            {
+                if (GUILayout.Button(new GUIContent(label, tooltip), EditorStyles.miniButtonLeft)) EnterFolder(pingPath);
+            }
+            else
+            {
+                GUILayout.Label(new GUIContent(label, tooltip));
+            }
+
+            GUILayout.Label(detail, EditorStyles.miniLabel, GUILayout.Width(FOLDER_COUNT_WIDTH));
+
+            Rect barRect = GUILayoutUtility.GetRect(FOLDER_BAR_WIDTH, CATEGORY_BAR_HEIGHT, GUILayout.Width(FOLDER_BAR_WIDTH));
+            float fill = largest <= 0L ? 0f : (float)sizeBytes / largest;
+            EditorGUI.DrawRect(barRect, BarBackgroundColor());
+            EditorGUI.DrawRect(new Rect(barRect.x, barRect.y, barRect.width * fill, barRect.height), BarFillColor());
+
+            GUILayout.Label(BuildSizeUtility.FormatSize(sizeBytes), _rightAlignedLabel, GUILayout.Width(SIZE_COLUMN_WIDTH));
+
+            using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(pingPath)))
+            {
+                if (GUILayout.Button("Focus", EditorStyles.miniButton, GUILayout.Width(FOCUS_COLUMN_WIDTH))) FocusPath(pingPath);
+            }
+
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawBreadcrumb(FolderNode node)
+        {
+            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+
+            using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(folderPath)))
+            {
+                if (GUILayout.Button("Up", EditorStyles.toolbarButton, GUILayout.Width(COMPARE_OPEN_WIDTH))) EnterFolder(ParentPath(folderPath));
+            }
+
+            if (GUILayout.Button("All", EditorStyles.toolbarButton)) EnterFolder(string.Empty);
+
+            string walked = string.Empty;
+            foreach (string segment in Segments(node.Path))
+            {
+                walked = string.IsNullOrEmpty(walked) ? segment : $"{walked}/{segment}";
+                if (GUILayout.Button(segment, EditorStyles.toolbarButton)) EnterFolder(walked);
+            }
+
+            GUILayout.FlexibleSpace();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void EnterFolder(string path)
+        {
+            folderPath = path ?? string.Empty;
+            _secondaryScrollPosition = Vector2.zero;
+        }
+
+        private static string ParentPath(string path)
+        {
+            int lastSeparator = path.LastIndexOf('/');
+            return lastSeparator < 0 ? string.Empty : path.Substring(0, lastSeparator);
+        }
+
+        private static string[] Segments(string path) =>
+            string.IsNullOrEmpty(path) ? Array.Empty<string>() : path.Split('/');
+
+        // Falls back to the root when the stored path is not in this build, which happens
+        // after switching to a platform or a build that never contained that folder.
+        private FolderNode ResolveCurrentFolder()
+        {
+            FolderNode node = _folderRoot;
+
+            foreach (string segment in Segments(folderPath))
+            {
+                FolderNode child = node.FindChild(segment);
+                if (child == null)
+                {
+                    folderPath = string.Empty;
+                    return _folderRoot;
+                }
+
+                node = child;
+            }
+
+            return node;
+        }
+
+        private static FolderNode BuildFolderTree(BuildReportPlatformEntry platform)
+        {
+            FolderNode root = new FolderNode(string.Empty, string.Empty);
+
+            foreach (BuildReportAssetEntry asset in platform.Assets)
+            {
+                string path = asset.IsBuiltIn ? BUILT_IN_FOLDER : asset.AssetPath;
+                string directory = asset.IsBuiltIn ? BUILT_IN_FOLDER : ParentPath(path.Replace('\\', '/'));
+
+                FolderNode node = root;
+                root.Add(asset.SizeBytes);
+
+                foreach (string segment in Segments(directory))
+                {
+                    node = node.Child(segment);
+                    node.Add(asset.SizeBytes);
+                }
+
+                node.Files.Add(asset);
+            }
+
+            root.SortBySize();
+            return root;
+        }
+
+        private static void FocusPath(string assetPath)
+        {
+            UnityEngine.Object target = AssetDatabase.LoadMainAssetAtPath(assetPath);
+            if (!target)
+            {
+                Debug.LogWarning($"'{assetPath}' is no longer in the project, it may have been moved or deleted since this build.");
+                return;
+            }
+
+            Selection.activeObject = target;
+            EditorGUIUtility.PingObject(target);
         }
 
         // Output files are what Unity actually wrote to disk, so this view is where the
@@ -690,6 +853,7 @@ namespace MultiPlatformBuilder
             _visibleAssets.Clear();
             _categoryTotals.Clear();
             _scrollPosition = Vector2.zero;
+            _folderRoot = null;
 
             BuildReportPlatformEntry platform = CurrentPlatform();
             if (platform == null) return;
@@ -770,5 +934,68 @@ namespace MultiPlatformBuilder
         private static Color GrowthColor() => EditorGUIUtility.isProSkin ? new Color(.94f, .49f, .45f, 1f) : new Color(.72f, .16f, .12f, 1f);
 
         private static Color ShrinkColor() => EditorGUIUtility.isProSkin ? new Color(.51f, .82f, .48f, 1f) : new Color(.16f, .55f, .18f, 1f);
+
+        // One folder in the drill down. Size and count are cumulative, every asset adds its
+        // bytes to each folder on the way down, so a folder always reports everything under it.
+        private class FolderNode
+        {
+
+            private readonly string _name;
+            private readonly string _path;
+            private readonly Dictionary<string, FolderNode> _lookup = new Dictionary<string, FolderNode>();
+            private readonly List<FolderNode> _folders = new List<FolderNode>();
+            private readonly List<BuildReportAssetEntry> _files = new List<BuildReportAssetEntry>();
+
+            private long _sizeBytes;
+            private int _assetCount;
+
+            public string Name => _name;
+            public string Path => _path;
+            public long SizeBytes => _sizeBytes;
+            public int AssetCount => _assetCount;
+            public List<FolderNode> Folders => _folders;
+            public List<BuildReportAssetEntry> Files => _files;
+
+            public FolderNode(string name, string path)
+            {
+                _name = name;
+                _path = path;
+            }
+
+            public void Add(long sizeBytes)
+            {
+                _sizeBytes += sizeBytes;
+                _assetCount++;
+            }
+
+            public FolderNode FindChild(string segment) => _lookup.TryGetValue(segment, out FolderNode child) ? child : null;
+
+            public FolderNode Child(string segment)
+            {
+                if (_lookup.TryGetValue(segment, out FolderNode existing)) return existing;
+
+                FolderNode child = new FolderNode(segment, string.IsNullOrEmpty(_path) ? segment : $"{_path}/{segment}");
+                _lookup.Add(segment, child);
+                _folders.Add(child);
+                return child;
+            }
+
+            // Sorted once when the tree is built rather than on every repaint.
+            public void SortBySize()
+            {
+                _folders.Sort((left, right) => right.SizeBytes.CompareTo(left.SizeBytes));
+                _files.Sort((left, right) => right.SizeBytes.CompareTo(left.SizeBytes));
+
+                foreach (FolderNode child in _folders)
+                    child.SortBySize();
+            }
+
+            // Folders and files share one bar scale so a row can be compared with any other.
+            public long LargestChildSize()
+            {
+                long largest = _folders.Count > 0 ? _folders[0].SizeBytes : 0L;
+                return _files.Count > 0 ? Math.Max(largest, _files[0].SizeBytes) : largest;
+            }
+        }
     }
 }

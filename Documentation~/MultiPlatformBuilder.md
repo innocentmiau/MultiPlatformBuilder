@@ -140,6 +140,23 @@ default is size descending. The toolbar has a type filter and a search field,
 and **Copy List To Clipboard** exports whatever the table currently shows as
 tab separated values.
 
+### Folders
+
+The **Folders** tab answers a different question from the asset list: not which
+single file is biggest, but which part of the project is heaviest.
+
+It starts at the top and shows each folder with the total size of everything
+inside it. Click a folder to go into it, use the breadcrumb or **Up** to come
+back out. Following the biggest number down leads you to whatever is actually
+responsible, without having to know where to look first.
+
+This catches things a flat list hides. A folder holding fifty medium textures
+can easily outweigh the single largest asset in the build, and no row in the
+asset list would stand out.
+
+Folders and the loose files in the current folder share one size scale, so the
+bars can be compared with each other. **Focus** works on folders too.
+
 ### Output Files
 
 The **Output Files** tab lists every file Unity wrote to the build folder, with

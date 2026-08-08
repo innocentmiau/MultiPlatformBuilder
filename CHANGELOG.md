@@ -5,7 +5,15 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - 2026-08-08
+## [1.5.0] - 2026-08-08
+
+### Added
+
+- **Folders** tab in the build report, a drill down through the project showing how much of the build each folder is responsible for, everything under it included.
+- Breadcrumb and **Up** navigation, with folders and loose files sharing one size scale so any two rows can be compared.
+- **Focus** works on folders as well as files, pinging them in the Project window.
+
+## [1.4.0] - 2026-08-08
 
 ### Added
 
@@ -17,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Failed platform entries no longer print an empty size breakdown under the failure warning.
 
-## [2.0.0] - 2026-08-08
+## [1.3.0] - 2026-08-08
 
 ### Added
 

@@ -9,6 +9,7 @@ platform**.
 - Customizable folder-name templates with `%VERSION%`, `%PLATFORM%` and `%PRODUCT%` placeholders
 - Per-build results with total size and duration
 - Build report showing which assets take up space, with one tab per platform
+- Folder drill-down to find which part of the project weighs the most
 - Output file and build step breakdowns, so the whole build is accounted for
 - Optional per-platform switching so every build gets the right platform code
 - Settings saved per project
@@ -30,7 +31,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v2.1.0
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.5.0
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -38,7 +39,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v2.1.0"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.5.0"
   }
 }
 ```
