@@ -5,16 +5,19 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.9.0] - 2026-08-09
+## [1.9.1] - 2026-08-09
 
 ### Fixed
 
-- Path comparisons now match how the file system compares. On Windows and macOS a difference in casing alone no longer reads as a different folder, which could stop Clean Before Build from running and could store an absolute Builds Root for a folder plainly inside the project.
+- Path comparisons now match how the file system compares. Windows and macOS treat paths case insensitively and Linux does not, so an exact comparison could read a difference in casing alone as a different folder. That could stop Clean Before Build from running, and could store an absolute Builds Root for a folder plainly inside the project, because the folder picker and `Application.dataPath` do not always agree on casing.
 - Folder and file name sanitising uses a fixed set of characters instead of asking the machine it runs on. `Path.GetInvalidFileNameChars` returns only `/` on Linux against a much longer list on Windows, so the same templates gave different folder names on different machines, and a Linux build could produce a name that cannot be checked out on Windows.
 
 ### Added
 
-- A `.gitattributes` that normalises line endings, so a Windows checkout does not rewrite every file to CRLF.
+- A `.gitattributes` that normalises line endings to LF, so a Windows checkout does not rewrite every file to CRLF and show the whole package as modified.
+- A note in the documentation on running the package from a Windows or macOS editor, including Windows' 260 character path limit and how the default templates make it easier to reach.
+
+## [1.9.0] - 2026-08-09
 
 ### Changed
 

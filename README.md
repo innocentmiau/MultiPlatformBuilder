@@ -13,12 +13,15 @@ platform**.
 - Output file and build step breakdowns, so the whole build is accounted for
 - Optional per-platform switching so every build gets the right platform code
 - Icons and colour coded buttons, both switchable
+- Works the same from a Windows, macOS or Linux editor
 - Settings saved per project
 
 ## Requirements
 
 - Unity **6.3** (`6000.3`) or newer
 - Editor-only: no runtime code or dependencies
+- Runs from a Windows, macOS or Linux editor. Which platforms you can build depends on
+  the modules installed in the Unity Hub, not on the editor you happen to be running
 
 ## Installation (Git URL)
 
@@ -32,7 +35,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.0
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.1
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -40,7 +43,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.0"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.1"
   }
 }
 ```
