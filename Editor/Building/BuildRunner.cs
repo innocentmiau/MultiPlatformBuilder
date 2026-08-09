@@ -62,8 +62,12 @@ namespace MultiPlatformBuilder
             string rootPath = BuildPathResolver.ResolveRootPath(settings);
             string parentPath = BuildPathResolver.ResolveParentFolderPath(settings, context);
 
-            // Never delete the builds root or the shared parent folder, e.g. when a template resolves to empty.
-            bool sharedFolder = platformFolder == rootPath || platformFolder == parentPath || !platformFolder.StartsWith(rootPath);
+            // Never delete the builds root or the shared parent folder, e.g. when a template
+            // resolves to empty. Compared the way the file system compares, or on Windows a
+            // difference in casing alone would read as a different folder.
+            bool sharedFolder = BuildPathResolver.PathEquals(platformFolder, rootPath)
+                || BuildPathResolver.PathEquals(platformFolder, parentPath)
+                || !BuildPathResolver.PathStartsWith(platformFolder, rootPath);
             if (sharedFolder) return;
 
             Directory.Delete(platformFolder, true);

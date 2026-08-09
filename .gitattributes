@@ -1,0 +1,9 @@
+# Normalise line endings so a Windows checkout does not rewrite every file to CRLF and
+# show the whole package as modified.
+* text=auto eol=lf
+
+*.cs text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.asmdef text eol=lf
+*.meta text eol=lf

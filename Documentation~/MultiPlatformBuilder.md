@@ -42,6 +42,28 @@ Each result row shows the platform, success or failure, the total build size and
 the duration, plus the resolved output path. The **Reveal** button opens that
 build's folder in the file browser.
 
+## Running on Windows or macOS
+
+The package behaves the same on every editor platform. Paths are normalised to forward
+slashes everywhere, which Windows accepts, and path comparisons follow the file system:
+case insensitive on Windows and macOS, case sensitive on Linux.
+
+Folder and file names are sanitised against a fixed set of characters rather than the
+set the current machine happens to disallow, so the same templates produce the same
+folder names on every machine and a name made on Linux can still be checked out on
+Windows.
+
+Which platforms you can build is decided by the modules installed in the Unity Hub, not
+by the machine you are on. A Windows editor with the Linux and Mac modules installed
+builds all three, the same as a Linux editor would.
+
+One thing to watch on Windows: the default templates nest two folders with long names
+under the builds root, and Unity's own build output goes several folders deeper again.
+On a project already living in a deep path this can run into the 260 character path
+limit, which surfaces as a build error from Unity rather than from this package.
+Shortening the Parent Folder and Platform Folder templates, or putting the builds root
+somewhere shallow, is the fix.
+
 ## Undo
 
 Ctrl+Z steps back through changes made in the two tool windows: any build

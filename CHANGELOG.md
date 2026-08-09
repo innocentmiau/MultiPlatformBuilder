@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.0] - 2026-08-09
 
+### Fixed
+
+- Path comparisons now match how the file system compares. On Windows and macOS a difference in casing alone no longer reads as a different folder, which could stop Clean Before Build from running and could store an absolute Builds Root for a folder plainly inside the project.
+- Folder and file name sanitising uses a fixed set of characters instead of asking the machine it runs on. `Path.GetInvalidFileNameChars` returns only `/` on Linux against a much longer list on Windows, so the same templates gave different folder names on different machines, and a Linux build could produce a name that cannot be checked out on Windows.
+
+### Added
+
+- A `.gitattributes` that normalises line endings, so a Windows checkout does not rewrite every file to CRLF.
+
 ### Changed
 
 - Reorganised the package into `Building`, `Reporting`, `Sequence` and `UI` folders under `Editor`, with one type per file named after that type. No behaviour changes.

@@ -316,7 +316,10 @@ namespace MultiPlatformBuilder
 
             picked = picked.Replace('\\', '/');
             string projectRoot = BuildPathResolver.ProjectRoot;
-            bool underProject = picked.StartsWith(projectRoot);
+            // The picker and Application.dataPath do not always agree on casing on Windows,
+            // and an exact comparison would then store an absolute path for a folder that is
+            // plainly inside the project.
+            bool underProject = BuildPathResolver.PathStartsWith(picked, projectRoot);
 
             Undo.RecordObject(settings, "Change Builds Root");
 

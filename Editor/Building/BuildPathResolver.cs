@@ -1,5 +1,6 @@
-using UnityEngine;
+using System;
 using System.IO;
+using UnityEngine;
 
 namespace MultiPlatformBuilder
 {
@@ -10,7 +11,25 @@ namespace MultiPlatformBuilder
         public const string PLATFORM_TOKEN = "%PLATFORM%";
         public const string PRODUCT_TOKEN = "%PRODUCT%";
 
+        // Windows and macOS treat paths case insensitively, Linux does not. Comparing paths
+        // exactly everywhere would decide that C:/Games/Builds and C:/games/builds are two
+        // different folders on the one platform where they are the same one.
+        private static readonly StringComparison PATH_COMPARISON =
+            Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.OSXEditor
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+        // Fixed rather than Path.GetInvalidFileNameChars, which answers for the machine it is
+        // running on: only "/" on Linux against a much longer list on Windows. Using the local
+        // answer would give the same project different folder names on different machines, and
+        // let a Linux build produce a name that cannot even be checked out on Windows.
+        private static readonly char[] INVALID_SEGMENT_CHARS = { '<', '>', ':', '"', '/', '\\', '|', '?', '*' };
+
         public static string ProjectRoot => Path.GetDirectoryName(Application.dataPath).Replace('\\', '/');
+
+        public static bool PathEquals(string left, string right) => string.Equals(left, right, PATH_COMPARISON);
+
+        public static bool PathStartsWith(string path, string prefix) => path.StartsWith(prefix, PATH_COMPARISON);
 
         // Folder output targets build straight into the platform folder, Unity lays out its
         // own files inside it, so there is no executable name to append.
@@ -51,7 +70,7 @@ namespace MultiPlatformBuilder
 
         public static string SanitizeSegment(string segment)
         {
-            foreach (char invalid in Path.GetInvalidFileNameChars())
+            foreach (char invalid in INVALID_SEGMENT_CHARS)
                 segment = segment.Replace(invalid, '_');
 
             return segment;
