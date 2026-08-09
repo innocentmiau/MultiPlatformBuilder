@@ -7,9 +7,6 @@ namespace MultiPlatformBuilder
     public class MultiPlatformBuilderWindow : EditorWindow
     {
 
-        private const float BROWSE_BUTTON_WIDTH = 70f;
-        private const float INCREASE_BUTTON_WIDTH = 150f;
-        private const float REVEAL_BUTTON_WIDTH = 60f;
         private const float PRIMARY_BUTTON_EXTRA = 8f;
         private const float SWITCH_TOGGLE_WIDTH = 280f;
         private const float HELP_ICON_WIDTH = 16f;
@@ -64,6 +61,12 @@ namespace MultiPlatformBuilder
             MultiPlatformBuilderSettings settings = MultiPlatformBuilderSettings.instance;
             _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
 
+            // Holds every control off the window border, including the full width buttons at
+            // the bottom which would otherwise run into both sides.
+            EditorGUILayout.BeginHorizontal();
+            BuildUi.Edge();
+            EditorGUILayout.BeginVertical();
+
             using (new EditorGUI.DisabledScope(BuildSequenceRunner.IsRunning))
             {
                 EditorGUI.BeginChangeCheck();
@@ -84,6 +87,10 @@ namespace MultiPlatformBuilder
             DrawBuildSection(settings);
             EditorGUILayout.Space();
             DrawResultsSection();
+
+            EditorGUILayout.EndVertical();
+            BuildUi.Edge();
+            EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.EndScrollView();
         }
@@ -142,7 +149,7 @@ namespace MultiPlatformBuilder
 
             EditorGUILayout.BeginHorizontal();
             settings.BuildsRoot = UndoableTextField(settings, "Builds Root", settings.BuildsRoot, "Change Builds Root");
-            if (BuildUi.Button(BuildUi.Content("Browse...", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE, GUILayout.Width(BROWSE_BUTTON_WIDTH))) BrowseForRoot(settings);
+            if (BuildUi.Button(BuildUi.Content("Browse...", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE)) BrowseForRoot(settings);
             EditorGUILayout.EndHorizontal();
 
             settings.RootIsRelative = UndoableToggle(settings, new GUIContent("Relative To Project"), settings.RootIsRelative, "Change Relative To Project");
@@ -219,7 +226,7 @@ namespace MultiPlatformBuilder
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(bumpedVersion)))
             {
                 // Caution rather than gentle: this writes to Player Settings, not just here.
-                if (BuildUi.Button(BuildUi.Content($"Increase to {bumpedVersion ?? "?"}", "Writes the new version into Player Settings.", BuildIcons.Named("Toolbar Plus")), BuildUi.CAUTION, GUILayout.Width(INCREASE_BUTTON_WIDTH)))
+                if (BuildUi.Button(BuildUi.Content($"Increase to {bumpedVersion ?? "?"}", "Writes the new version into Player Settings.", BuildIcons.Named("Toolbar Plus")), BuildUi.CAUTION))
                     ApplyBumpedVersion(bumpedVersion);
             }
             EditorGUILayout.EndHorizontal();
@@ -301,7 +308,7 @@ namespace MultiPlatformBuilder
 
                 using (new EditorGUI.DisabledScope(!entry.Succeeded))
                 {
-                    if (BuildUi.Button(BuildUi.Content("Reveal", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE, GUILayout.Width(REVEAL_BUTTON_WIDTH))) EditorUtility.RevealInFinder(entry.OutputPath);
+                    if (BuildUi.Button(BuildUi.Content("Reveal", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE)) EditorUtility.RevealInFinder(entry.OutputPath);
                 }
 
                 EditorGUILayout.EndHorizontal();

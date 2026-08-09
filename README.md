@@ -35,7 +35,7 @@ https://github.com/innocentmiau/MultiPlatformBuilder.git
 To pin a specific release, append the tag:
 
 ```
-https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.1
+https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.2
 ```
 
 Alternatively, add it directly to your project's `Packages/manifest.json`:
@@ -43,7 +43,7 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.1"
+    "com.andreleandrodev.multiplatformbuilder": "https://github.com/innocentmiau/MultiPlatformBuilder.git#v1.9.2"
   }
 }
 ```
@@ -102,6 +102,9 @@ reports the change since the previous one.
 To compare two specific builds, pin them. The first pin stays at the top as the
 baseline, and pinning another build drops it into the second slot, so you can
 hold one build fixed and click through the others to compare against each.
+
+The platform tabs are listed in the same order as the platform list in the
+builder, so they read the same way in both windows.
 
 ## License
 

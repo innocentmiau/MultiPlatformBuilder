@@ -5,6 +5,14 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.2] - 2026-08-09
+
+### Fixed
+
+- Buttons have room around their label instead of the text sitting against the edge, a gap between neighbours so a slip of the mouse lands on nothing, and a margin from the window border so nothing is drawn touching it.
+- Buttons that carry an icon no longer clip their label. **Browse...**, **Show All**, **Reveal** and the version bump sized themselves to a width guessed before the icons existed, and now size to their content.
+- The platform tabs in the build comparison follow the catalog order, Windows, Linux, macOS, WebGL then Android, rather than being sorted alphabetically into Android, Linux, WebGL, Windows.
+
 ## [1.9.1] - 2026-08-09
 
 ### Fixed

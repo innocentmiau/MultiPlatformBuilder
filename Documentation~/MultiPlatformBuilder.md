@@ -101,6 +101,12 @@ The tint goes on through `GUI.backgroundColor`, which multiplies the button's
 own background rather than replacing it, so it reads as a wash and the buttons
 still look like the rest of the editor.
 
+Spacing is handled in one place rather than per button. Every button drawn through the
+package gets room around its label, a gap from the button next to it, and a margin from
+the window border, so nothing reads as cramped and a slip of the mouse lands on nothing
+rather than on the wrong button. Buttons size themselves to their content, so adding an
+icon to one can never clip its text.
+
 Breadcrumbs and sortable column headers are deliberately left untinted. They are
 navigation rather than actions, and colouring them would make the colours mean
 less everywhere else.

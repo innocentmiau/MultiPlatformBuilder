@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -28,6 +29,41 @@ namespace MultiPlatformBuilder
         // only look.
         public static readonly Color CAUTION = new Color(1f, .86f, .4f);
 
+        // Room to the left and right of a button's label, so the text is not touching the
+        // edge it is drawn against.
+        public const int TEXT_PADDING = 8;
+
+        // Room between buttons sitting side by side, so a slip of the mouse lands on nothing
+        // rather than on the button next door.
+        public const int BUTTON_GAP = 3;
+
+        // Room between the outermost control and the edge of the window.
+        public const float EDGE_PADDING = 4f;
+
+        private static readonly Dictionary<string, GUIStyle> PADDED = new Dictionary<string, GUIStyle>();
+
+        // A copy of the given style with breathing room inside and a gap outside. Cached per
+        // style and per skin, since a style belongs to the skin it came from and the built
+        // in ones are replaced when the theme changes.
+        public static GUIStyle Padded(GUIStyle basis)
+        {
+            string key = $"{basis.name}:{(EditorGUIUtility.isProSkin ? 'd' : 'l')}";
+            if (PADDED.TryGetValue(key, out GUIStyle cached) && cached != null) return cached;
+
+            GUIStyle padded = new GUIStyle(basis)
+            {
+                padding = new RectOffset(Mathf.Max(basis.padding.left, TEXT_PADDING), Mathf.Max(basis.padding.right, TEXT_PADDING), basis.padding.top, basis.padding.bottom),
+                margin = new RectOffset(Mathf.Max(basis.margin.left, BUTTON_GAP), Mathf.Max(basis.margin.right, BUTTON_GAP), basis.margin.top, basis.margin.bottom)
+            };
+
+            PADDED[key] = padded;
+            return padded;
+        }
+
+        public static void Gap() => GUILayout.Space(BUTTON_GAP);
+
+        public static void Edge() => GUILayout.Space(EDGE_PADDING);
+
         public static GUIContent Content(string text, string tooltip, Texture icon) =>
             new GUIContent(text, BuildUiSettings.Icons ? icon : null, tooltip);
 
@@ -41,7 +77,7 @@ namespace MultiPlatformBuilder
         {
             using (new Tinted(tint))
             {
-                return GUILayout.Button(content, options);
+                return GUILayout.Button(content, Padded(GUI.skin.button), options);
             }
         }
 
@@ -49,7 +85,7 @@ namespace MultiPlatformBuilder
         {
             using (new Tinted(tint))
             {
-                return GUILayout.Button(content, style, options);
+                return GUILayout.Button(content, Padded(style), options);
             }
         }
 
@@ -57,7 +93,7 @@ namespace MultiPlatformBuilder
         {
             using (new Tinted(tint))
             {
-                return GUI.Button(rect, content, style);
+                return GUI.Button(rect, content, Padded(style));
             }
         }
 

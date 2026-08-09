@@ -12,7 +12,7 @@ namespace MultiPlatformBuilder
         private const float ROW_HEIGHT = 20f;
         private const float TYPE_COLUMN_WIDTH = 90f;
         private const float SIZE_COLUMN_WIDTH = 90f;
-        private const float FOCUS_COLUMN_WIDTH = 58f;
+        private const float FOCUS_COLUMN_WIDTH = 66f;
         private const float SCROLLBAR_WIDTH = 15f;
         private const float ROW_PADDING = 4f;
         private const float CATEGORY_LABEL_WIDTH = 90f;
@@ -23,11 +23,10 @@ namespace MultiPlatformBuilder
         private const float CATEGORY_FILTER_WIDTH = 90f;
         private const int ALL_CATEGORIES = -1;
         private const float MAX_LAYOUT_SIZE = 100000f;
-        private const float PIN_COLUMN_WIDTH = 30f;
+        private const float PIN_COLUMN_WIDTH = 34f;
         private const float COMPARE_SIZE_WIDTH = 90f;
         private const float COMPARE_DELTA_WIDTH = 130f;
-        private const float COMPARE_OPEN_WIDTH = 52f;
-        private const float SHOW_ALL_BUTTON_WIDTH = 70f;
+        private const float COMPARE_OPEN_WIDTH = 62f;
         private const long MISSING_PLATFORM_SIZE = -1L;
 
         private const float ROLE_LABEL_WIDTH = 150f;
@@ -156,6 +155,21 @@ namespace MultiPlatformBuilder
 
             DrawToolbar();
 
+            // The toolbar is meant to run edge to edge, everything under it is held off the
+            // sides so no control is drawn touching the window border.
+            EditorGUILayout.BeginHorizontal();
+            BuildUi.Edge();
+            EditorGUILayout.BeginVertical();
+
+            DrawBody();
+
+            EditorGUILayout.EndVertical();
+            BuildUi.Edge();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawBody()
+        {
             if (_index.Entries.Count == 0)
             {
                 EditorGUILayout.HelpBox("No build reports stored yet. Run a build from Tools > Build > Multi-Platform Builder and the report is saved automatically.", MessageType.Info);
@@ -281,6 +295,8 @@ namespace MultiPlatformBuilder
         private void DrawBreadcrumb(BuildFolderNode node)
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+
+            BuildUi.Edge();
 
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(folderPath)))
             {
@@ -491,6 +507,7 @@ namespace MultiPlatformBuilder
         private void DrawToolbar()
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            BuildUi.Edge();
 
             if (compareMode)
             {
@@ -518,8 +535,11 @@ namespace MultiPlatformBuilder
             }
 
             GUIContent showAll = BuildUi.Content(compareMode ? "Close" : "Show All", "Compare the stored builds against each other.", BuildIcons.First("UnityEditor.AnimationWindow", "VerticalLayoutGroup Icon"));
-            if (BuildUi.Button(showAll, compareMode ? BuildUi.GENTLE : BuildUi.PRIMARY, EditorStyles.toolbarButton, GUILayout.Width(SHOW_ALL_BUTTON_WIDTH))) ToggleCompareMode();
+            if (BuildUi.Button(showAll, compareMode ? BuildUi.GENTLE : BuildUi.PRIMARY, EditorStyles.toolbarButton)) ToggleCompareMode();
 
+            // A toolbar runs to the very edge of the window, so the last button needs to be
+            // held off it deliberately.
+            BuildUi.Edge();
             EditorGUILayout.EndHorizontal();
         }
 
@@ -730,13 +750,23 @@ namespace MultiPlatformBuilder
         {
             if (_comparePlatformNames != null) return _comparePlatformNames;
 
-            List<string> names = new List<string>();
+            List<string> found = new List<string>();
 
             foreach (BuildReportIndexEntry entry in _index.Entries)
                 foreach (BuildReportPlatformSize size in PlatformSizes(entry))
-                    if (!names.Contains(size.PlatformName)) names.Add(size.PlatformName);
+                    if (!found.Contains(size.PlatformName)) found.Add(size.PlatformName);
 
-            names.Sort(StringComparer.OrdinalIgnoreCase);
+            // Catalog order rather than alphabetical, so the tabs read the same way as the
+            // platform list in the builder and the order the builds actually ran in.
+            List<string> names = new List<string>();
+            foreach (BuildPlatformDefinition platform in BuildPlatformCatalog.PLATFORMS)
+                if (found.Contains(platform.FriendlyName)) names.Add(platform.FriendlyName);
+
+            // Anything from an older report whose platform is no longer in the catalog still
+            // has to be reachable, so it goes on the end rather than being dropped.
+            foreach (string name in found)
+                if (!names.Contains(name)) names.Add(name);
+
             _comparePlatformNames = names;
             return names;
         }
