@@ -16,6 +16,9 @@ platform**.
 - Works the same from a Windows, macOS or Linux editor
 - Settings saved per project
 
+
+![Main Window](Documentation~/images/builderMain.png)
+
 ## Requirements
 
 - Unity **6.3** (`6000.3`) or newer
@@ -47,6 +50,9 @@ Alternatively, add it directly to your project's `Packages/manifest.json`:
   }
 }
 ```
+
+You may also costumize the tool as you see fit:
+![Preferences](Documentation~/images/preferencesSettings.png)
 
 ## Usage
 
@@ -93,6 +99,8 @@ biggest first. **Focus** selects and pings the asset in the Project window.
 Reports are stored under `Library/MultiPlatformBuilder/BuildReports`. The last
 10 builds are kept, so they are still there after restarting the editor.
 
+![Build Reports](Documentation~/images/buildReportMain.png)
+
 ### Comparing builds
 
 **Show All** lists every stored build with how much it grew or shrank. Each row
@@ -105,6 +113,9 @@ hold one build fixed and click through the others to compare against each.
 
 The platform tabs are listed in the same order as the platform list in the
 builder, so they read the same way in both windows.
+
+
+![Builds Comparison](Documentation~/images/buildReportCompare.png)
 
 ## License
 
