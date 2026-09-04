@@ -5,6 +5,21 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-09-04
+
+### Added
+
+- Build reports now keep the text of every error and warning Unity logged, on a new tab of the report window, named **Errors**, **Warnings** or **Log** for what that build actually logged. The messages are selectable, **Errors Only** hides the warnings and **Copy Log** puts what is shown on the clipboard. This is what a failed build was missing: every platform switch reloads the domain and Unity clears the console with it, so with **Switch Platform Per Build** on, the errors that explain a failure were wiped by the switch to the next platform or by the switch back at the end, and the report only ever kept the count. Finding out what broke meant building that platform again by hand without the package.
+- Opening a report that contains a failure lands on the platform that failed with its log already showing, rather than on an empty asset table.
+- A **Show Errors** button next to any failed result in the builder window, which opens the report of that run on its log.
+- The one line summary beside a failed build now carries the first error as well as the count, so the common case can be read without opening the report.
+- A single console error at the end of a run that had failures, logged after the last reload so it survives it, naming the platforms that failed and where the full log is.
+
+### Changed
+
+- `BuildReportCollector.Collect` works out whether the build succeeded and what to say about it from the report itself, instead of being told. `BuildReportCollector.Failed` takes an optional detail string, which is where the stack trace of a build that threw now goes.
+- The stored log is capped at 400 messages per platform and each message at 4000 characters, with errors kept before warnings when the cap is reached. Messages below warning level are not stored, since ordinary build chatter is what would make the file large.
+
 ## [1.9.2] - 2026-08-09
 
 ### Fixed

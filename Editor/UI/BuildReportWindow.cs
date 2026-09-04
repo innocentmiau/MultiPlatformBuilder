@@ -30,6 +30,9 @@ namespace MultiPlatformBuilder
         private const long MISSING_PLATFORM_SIZE = -1L;
 
         private const float ROLE_LABEL_WIDTH = 150f;
+        private const float MESSAGE_FILTER_WIDTH = 80f;
+        private const float MESSAGE_TEXT_INSET = 60f;
+        private const float MIN_MESSAGE_WIDTH = 200f;
         private const float STEP_TIME_WIDTH = 70f;
         private const float STEP_INDENT = 14f;
         private const float FOLDER_COUNT_WIDTH = 80f;
@@ -42,6 +45,7 @@ namespace MultiPlatformBuilder
         [SerializeField] private string pinnedFirst = string.Empty;
         [SerializeField] private string pinnedSecond = string.Empty;
         [SerializeField] private string comparePlatform = string.Empty;
+        [SerializeField] private bool errorsOnly = false;
 
         private readonly List<BuildReportAssetEntry> _visibleAssets = new List<BuildReportAssetEntry>();
         private readonly List<BuildCategoryTotal> _categoryTotals = new List<BuildCategoryTotal>();
@@ -60,6 +64,7 @@ namespace MultiPlatformBuilder
         private Vector2 _scrollPosition;
         private Vector2 _secondaryScrollPosition;
         private GUIStyle _rightAlignedLabel;
+        private GUIStyle _wrappedLabel;
         private BuildFolderNode _folderRoot;
         private List<KeyValuePair<string, long>> _roleTotals;
         private List<string> _comparePlatformNames;
@@ -104,9 +109,31 @@ namespace MultiPlatformBuilder
         private void LoadSelectedBuild()
         {
             _record = _index.Entries.Count == 0 ? null : BuildReportStorage.Load(_index.Entries[_selectedBuild].Id);
-            _selectedPlatform = 0;
+            _selectedPlatform = FirstFailedPlatform();
             _platformTabs = null;
+            FocusFailure();
             RebuildVisibleAssets();
+        }
+
+        // A report with a failure in it is opened for one reason. Landing on the platform that failed, with what
+        // it logged already showing, saves hunting through tabs for a build that has no breakdown to look at.
+        private int FirstFailedPlatform()
+        {
+            if (_record == null) return 0;
+
+            for (int i = 0; i < _record.Platforms.Count; i++)
+                if (!_record.Platforms[i].Succeeded) return i;
+
+            return 0;
+        }
+
+        private void FocusFailure()
+        {
+            BuildReportPlatformEntry platform = CurrentPlatform();
+            if (platform == null || platform.Succeeded) return;
+
+            view = BuildReportView.MESSAGES;
+            _secondaryScrollPosition = Vector2.zero;
         }
 
         private static string[] BuildLabels(BuildReportIndex index)
@@ -209,6 +236,9 @@ namespace MultiPlatformBuilder
                 case BuildReportView.BUILD_STEPS:
                     DrawBuildSteps(platform);
                     break;
+                case BuildReportView.MESSAGES:
+                    DrawMessages(platform);
+                    break;
                 default:
                     DrawCategoryBreakdown();
                     DrawColumnHeader();
@@ -226,12 +256,30 @@ namespace MultiPlatformBuilder
                 BuildUi.Content($"Assets ({platform.Assets.Count})", BuildIcons.First("DefaultAsset Icon", "Prefab Icon")),
                 BuildUi.Content("Folders", BuildIcons.Named("Folder Icon")),
                 BuildUi.Content($"Output Files ({platform.OutputFiles.Count})", BuildIcons.First("BuildSettings.Standalone.Small", "TextAsset Icon")),
-                BuildUi.Content($"Build Steps ({platform.Steps.Count})", BuildIcons.First("UnityEditor.ProfilerWindow", "WaitSpin00"))
+                BuildUi.Content($"Build Steps ({platform.Steps.Count})", BuildIcons.First("UnityEditor.ProfilerWindow", "WaitSpin00")),
+                BuildUi.Content(MessagesTabLabel(platform), "Everything Unity logged while building this platform.", MessageTabIcon(platform))
             };
 
             EditorGUI.BeginChangeCheck();
             view = (BuildReportView)GUILayout.Toolbar((int)view, _viewTabs);
             if (EditorGUI.EndChangeCheck()) _secondaryScrollPosition = Vector2.zero;
+        }
+
+        // The counts come from the build summary, so they are right even when the log itself was capped.
+        private static string MessagesTabLabel(BuildReportPlatformEntry platform)
+        {
+            if (platform.ErrorCount > 0) return $"Errors ({platform.ErrorCount})";
+            if (platform.WarningCount > 0) return $"Warnings ({platform.WarningCount})";
+
+            return "Log";
+        }
+
+        private static Texture MessageTabIcon(BuildReportPlatformEntry platform)
+        {
+            if (platform.ErrorCount > 0) return BuildIcons.First("console.erroricon", "TestFailed");
+            if (platform.WarningCount > 0) return BuildIcons.First("console.warnicon", "TestInconclusive");
+
+            return BuildIcons.First("console.infoicon", "UnityEditor.ConsoleWindow");
         }
 
         // A drill down rather than a folder picker. You do not know which folder is heavy
@@ -502,6 +550,113 @@ namespace MultiPlatformBuilder
             if (step.ErrorCount > 0) return $"  ({step.ErrorCount} error(s), {step.WarningCount} warning(s))";
             if (step.WarningCount > 0) return $"  ({step.WarningCount} warning(s))";
             return string.Empty;
+        }
+
+        /*
+         * The whole point of storing the log. A build that fails while Switch Platform Per Build is on has its
+         * console wiped by the switch to the next platform, or by the switch back at the end, so this is normally
+         * the only copy of the reason left anywhere. It is kept as text and shown selectable so it can be pasted
+         * somewhere else without building that platform again to make the errors happen a second time.
+         */
+        private void DrawMessages(BuildReportPlatformEntry platform)
+        {
+            if (platform.Messages.Count == 0)
+            {
+                bool counted = platform.ErrorCount + platform.WarningCount > 0;
+                EditorGUILayout.HelpBox(counted
+                    ? "This report has the counts but not the text. Reports made before this was added only stored how many errors and warnings there were, run a new build to get the log itself."
+                    : "Unity logged no errors or warnings while building this platform.", MessageType.Info);
+                return;
+            }
+
+            DrawMessageHeader(platform);
+
+            _secondaryScrollPosition = EditorGUILayout.BeginScrollView(_secondaryScrollPosition);
+
+            int shown = 0;
+            foreach (BuildMessageEntry message in platform.Messages)
+            {
+                if (errorsOnly && !message.IsError) continue;
+
+                DrawMessageRow(message);
+                shown++;
+            }
+
+            if (shown == 0) EditorGUILayout.LabelField("No errors, only warnings. Turn Errors Only off to read them.", EditorStyles.miniLabel);
+
+            EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawMessageHeader(BuildReportPlatformEntry platform)
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField(MessageCountLabel(platform), EditorStyles.miniLabel);
+            GUILayout.FlexibleSpace();
+
+            errorsOnly = GUILayout.Toggle(errorsOnly, "Errors Only", EditorStyles.miniButton, GUILayout.Width(MESSAGE_FILTER_WIDTH));
+            if (BuildUi.Button(BuildUi.Content("Copy Log", "Copy what is shown here as plain text.", BuildIcons.First("Clipboard", "TextAsset Icon")), BuildUi.GENTLE)) CopyMessagesToClipboard(platform);
+
+            EditorGUILayout.EndHorizontal();
+        }
+
+        // Says so when the log was capped, since a count that does not match the number of rows below it would
+        // otherwise read as the report having lost something without saying which.
+        private static string MessageCountLabel(BuildReportPlatformEntry platform)
+        {
+            string counts = $"{platform.ErrorCount} error(s), {platform.WarningCount} warning(s)";
+            bool capped = platform.Messages.Count < platform.ErrorCount + platform.WarningCount;
+
+            return capped ? $"{counts}, {platform.Messages.Count} kept (errors first)" : counts;
+        }
+
+        private void DrawMessageRow(BuildMessageEntry message)
+        {
+            _wrappedLabel ??= new GUIStyle(EditorStyles.label) { wordWrap = true };
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            GUILayout.Label(BuildUi.Content(MessageHeading(message), MessageIcon(message)), EditorStyles.miniBoldLabel);
+
+            // SelectableLabel does not size itself to its text, and a build error is commonly several lines with a
+            // stack trace under it, so the height is measured for the width the row is about to be drawn at.
+            float width = Mathf.Max(MIN_MESSAGE_WIDTH, EditorGUIUtility.currentViewWidth - MESSAGE_TEXT_INSET);
+            GUIContent content = new GUIContent(message.Content);
+            EditorGUILayout.SelectableLabel(message.Content, _wrappedLabel, GUILayout.Height(_wrappedLabel.CalcHeight(content, width)));
+
+            EditorGUILayout.EndVertical();
+        }
+
+        private static string MessageHeading(BuildMessageEntry message) =>
+            string.IsNullOrEmpty(message.StepName) ? message.Type.ToString() : $"{message.Type} in {message.StepName}";
+
+        private static Texture MessageIcon(BuildMessageEntry message)
+        {
+            if (message.IsError) return BuildIcons.First("console.erroricon", "TestFailed");
+            if (message.Type == LogType.Warning) return BuildIcons.First("console.warnicon", "TestInconclusive");
+
+            return BuildIcons.First("console.infoicon", "TestNormal");
+        }
+
+        // Plain text rather than the tab separated values the asset table copies. This one is pasted into an issue
+        // or a chat message to ask somebody about it, not into a spreadsheet.
+        private void CopyMessagesToClipboard(BuildReportPlatformEntry platform)
+        {
+            System.Text.StringBuilder builder = new System.Text.StringBuilder();
+            builder.AppendLine($"{_record.ProductName} {_record.ProductVersion} - {platform.PlatformName} - {_record.LocalTimestamp:yyyy-MM-dd HH:mm}");
+            builder.AppendLine(MessageCountLabel(platform));
+
+            int copied = 0;
+            foreach (BuildMessageEntry message in platform.Messages)
+            {
+                if (errorsOnly && !message.IsError) continue;
+
+                builder.AppendLine();
+                builder.AppendLine($"[{MessageHeading(message)}]");
+                builder.AppendLine(message.Content);
+                copied++;
+            }
+
+            EditorGUIUtility.systemCopyBuffer = builder.ToString();
+            ShowNotification(new GUIContent($"Copied {copied} message(s)"));
         }
 
         private void DrawToolbar()
@@ -809,7 +964,11 @@ namespace MultiPlatformBuilder
 
             EditorGUI.BeginChangeCheck();
             _selectedPlatform = GUILayout.Toolbar(_selectedPlatform, _platformTabs);
-            if (EditorGUI.EndChangeCheck()) RebuildVisibleAssets();
+            if (EditorGUI.EndChangeCheck())
+            {
+                _secondaryScrollPosition = Vector2.zero;
+                RebuildVisibleAssets();
+            }
         }
 
         private void DrawPlatformSummary(BuildReportPlatformEntry platform)
@@ -817,7 +976,7 @@ namespace MultiPlatformBuilder
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
             if (!platform.Succeeded)
-                EditorGUILayout.HelpBox($"This build failed ({platform.Message}), so it has no breakdown.", MessageType.Warning);
+                EditorGUILayout.HelpBox($"This build failed ({platform.Message}), so it has no breakdown. What it logged is on the {MessagesTabLabel(platform)} tab.", MessageType.Warning);
 
             EditorGUILayout.LabelField($"{platform.PlatformName} - {BuildSizeUtility.FormatSize(platform.TotalSizeBytes)} total, built in {platform.BuildSeconds:F1}s", EditorStyles.boldLabel);
 

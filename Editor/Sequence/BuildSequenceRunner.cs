@@ -15,6 +15,7 @@ namespace MultiPlatformBuilder
         private const string STATE_KEY = "MultiPlatformBuilder.SequenceState";
         private const string COMPLETED_KEY = "MultiPlatformBuilder.SequenceCompleted";
         private const string RESULTS_KEY = "MultiPlatformBuilder.LastResults";
+        private const string LAST_RECORD_KEY = "MultiPlatformBuilder.LastRecordId";
         private const string PROGRESS_TITLE = "Multi-Platform Builder";
 
         public static event Action Changed;
@@ -27,6 +28,10 @@ namespace MultiPlatformBuilder
         }
 
         public static bool IsRunning => !string.IsNullOrEmpty(SessionState.GetString(STATE_KEY, string.Empty));
+
+        // The report the last finished sequence was written to, so the results list can open it on the
+        // build it is describing rather than on whatever happens to be newest.
+        public static string LastRecordId => SessionState.GetString(LAST_RECORD_KEY, string.Empty);
 
         public static List<BuildResultSummary> LastResults() => LoadResults().Entries;
 
@@ -214,6 +219,7 @@ namespace MultiPlatformBuilder
         private static void FinishUp(BuildSequenceState state)
         {
             ClearState();
+            ReportFailures();
 
             MultiPlatformBuilderSettings settings = MultiPlatformBuilderSettings.instance;
             if (settings.RevealWhenDone) RevealParentFolder();
@@ -222,12 +228,35 @@ namespace MultiPlatformBuilder
             Changed?.Invoke();
         }
 
+        /*
+         * Logged here, at the very end, and not where the build actually failed. Switching the active platform
+         * reloads the domain and Unity clears the console with it, so anything logged during the sequence is wiped
+         * by the next switch, including the switch back that this option asks for. What is left in the console
+         * after a failed run is nothing at all, which is what made a failure impossible to read without building
+         * that platform again by hand.
+         *
+         * Only the headline goes here. The full text of every error is in the report, which is the copy that
+         * survives closing the editor as well.
+         */
+        private static void ReportFailures()
+        {
+            List<string> failures = new List<string>();
+
+            foreach (BuildResultSummary summary in LoadResults().Entries)
+                if (!summary.Succeeded) failures.Add($"{summary.PlatformName}: {summary.Message}");
+
+            if (failures.Count == 0) return;
+
+            Debug.LogError($"Multi-Platform Builder: {failures.Count} build(s) failed.\n{string.Join("\n", failures)}\n\nThe console was cleared by the platform switch, the full log is under Tools > Build > Build Report on the last tab.");
+        }
+
         private static void SaveRecord(BuildSequenceState state)
         {
             List<BuildReportPlatformEntry> completed = LoadCompleted().Entries;
             if (completed.Count == 0) return;
 
             BuildReportStorage.Save(new BuildReportRecord(state.RecordId, state.TimestampUtcTicks, PlayerSettings.productName, PlayerSettings.bundleVersion, completed));
+            SessionState.SetString(LAST_RECORD_KEY, state.RecordId);
         }
 
         // Opens the shared version folder that holds every per platform folder.

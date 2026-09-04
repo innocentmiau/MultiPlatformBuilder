@@ -269,11 +269,44 @@ the difference.
 
 The **Build Steps** tab shows how long each phase of the build took, nested the
 way Unity ran them, with a bar per step relative to the longest one. Errors and
-warnings logged during a step are counted next to its name.
+warnings logged during a step are counted next to its name, and their text is on
+the next tab.
 
 This is the fastest way to see why a slow target is slow. IL2CPP based targets
 such as WebGL usually spend most of the build in code generation and native
 compilation rather than in anything to do with your assets.
+
+### Errors and warnings
+
+The last tab holds everything Unity logged while building that platform, in the
+order it was logged, with an icon and the build step each message came from. It
+is named **Errors**, **Warnings** or **Log** for whatever that build produced, so
+a failure is visible from the tab bar without opening it. The
+text is selectable, **Errors Only** hides the warnings, and **Copy Log** puts what
+is currently shown on the clipboard as plain text.
+
+This is the tab that exists because of platform switching. Every switch reloads
+the domain and Unity clears the console with it, so with **Switch Platform Per
+Build** on, the errors from a failed build are wiped by the switch to the next
+platform, or by the switch back at the end. The console ends up empty and the
+only thing left is a failure count, which used to leave building that platform
+by hand as the only way to find out what went wrong.
+
+Opening a report that has a failure in it lands on the platform that failed with
+this tab already showing, and the results list in the builder window puts a
+**Show Errors** button next to any build that failed. The one line summary beside
+a failed result carries the first error as well, so the common case does not need
+the report opening at all.
+
+The log is capped at 400 messages per platform, since a build that goes wrong
+early can log thousands and each one is stored as text. Errors are kept before
+warnings when the cap is reached, so the line worth reading is never the one that
+gets dropped, and the counts above the list always come from the build itself
+rather than from what was kept. Messages below warning level are not stored at
+all, and a single message longer than 4000 characters is cut short.
+
+Reports made before this was added still open, their log tab says the text was
+not stored and the counts beside each build step are all they have.
 
 ### A few things to keep in mind
 

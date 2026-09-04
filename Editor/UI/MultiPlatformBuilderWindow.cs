@@ -306,9 +306,15 @@ namespace MultiPlatformBuilder
                 Texture statusIcon = entry.Succeeded ? BuildIcons.First("TestPassed", "console.infoicon") : BuildIcons.First("TestFailed", "console.erroricon");
                 EditorGUILayout.LabelField(BuildUi.Content($"{entry.PlatformName}: {status} | {BuildSizeUtility.FormatSize(entry.TotalSizeBytes)} | {entry.BuildSeconds:F1}s", statusIcon));
 
-                using (new EditorGUI.DisabledScope(!entry.Succeeded))
+                // A failed build has nothing to reveal, and what is wanted instead is the reason. The console is
+                // cleared by the platform switching this window asks for, so the button goes to the stored log.
+                if (entry.Succeeded)
                 {
                     if (BuildUi.Button(BuildUi.Content("Reveal", BuildIcons.Named("FolderOpened Icon")), BuildUi.GENTLE)) EditorUtility.RevealInFinder(entry.OutputPath);
+                }
+                else if (BuildUi.Button(BuildUi.Content("Show Errors", "Open the build report on what this build logged.", BuildIcons.First("console.erroricon", "TestFailed")), BuildUi.CAUTION))
+                {
+                    BuildReportWindow.Open(BuildSequenceRunner.LastRecordId);
                 }
 
                 EditorGUILayout.EndHorizontal();

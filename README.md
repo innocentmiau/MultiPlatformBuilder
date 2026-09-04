@@ -11,6 +11,8 @@ platform**.
 - Build report showing which assets take up space, with one tab per platform
 - Folder drill-down to find which part of the project weighs the most
 - Output file and build step breakdowns, so the whole build is accounted for
+- Errors and warnings kept with the report, so a failed build can still be read after
+  the platform switch clears the console
 - Optional per-platform switching so every build gets the right platform code
 - Icons and colour coded buttons, both switchable
 - Works the same from a Windows, macOS or Linux editor
@@ -100,6 +102,17 @@ Reports are stored under `Library/MultiPlatformBuilder/BuildReports`. The last
 10 builds are kept, so they are still there after restarting the editor.
 
 ![Build Reports](Documentation~/images/buildReportMain.png)
+
+### When a build fails
+
+Everything Unity logged while building is kept in the report, on its own tab, with
+the errors first and the full text of each one selectable so it can be copied out.
+
+This matters because of platform switching. A switch reloads the domain and Unity
+clears the console with it, so a WebGL build that fails and then switches back to
+Linux leaves nothing in the console to read. Opening a report that contains a
+failure lands on the platform that failed with its log already showing, and the
+builder window puts a **Show Errors** button next to any failed result.
 
 ### Comparing builds
 

@@ -39,17 +39,18 @@ namespace MultiPlatformBuilder
             try
             {
                 BuildReport report = BuildPipeline.BuildPlayer(playerOptions);
-                BuildSummary summary = report.summary;
-                bool succeeded = summary.result == BuildResult.Succeeded;
-                string message = succeeded ? string.Empty : $"{summary.totalErrors} error(s)";
 
                 // The report is only valid right after BuildPlayer returns, the next build
-                // replaces it, so the asset breakdown is extracted here and not later.
-                return BuildReportCollector.Collect(report, platform, outputPath, succeeded, message);
+                // replaces it, so the asset breakdown and everything the build logged are
+                // extracted here and not later.
+                return BuildReportCollector.Collect(report, platform, outputPath);
             }
             catch (Exception exception)
             {
-                return BuildReportCollector.Failed(platform, outputPath, exception.Message);
+                // The stack trace goes in as the detail rather than the summary. It is what
+                // says where the failure came from, and the console it would otherwise be
+                // read in does not survive the platform switch back.
+                return BuildReportCollector.Failed(platform, outputPath, exception.Message, exception.ToString());
             }
         }
 
