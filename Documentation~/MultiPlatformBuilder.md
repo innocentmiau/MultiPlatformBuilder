@@ -29,12 +29,29 @@ Settings are saved per project in `ProjectSettings/MultiPlatformBuilder.asset`.
 2. Check the platforms you want to build.
 3. (Optional) Change the builds root, or adjust the folder and executable name
    templates. The preview section shows the resolved output path per platform.
-4. (Optional) Toggle the options: development build, clean the platform folder
+4. (Optional) Set the options: development build, compression, clean the platform folder
    before building, abort the sequence on the first failure, reveal the output
    folder when done, open the build report when done, switch platform per build.
 5. (Optional) Use the version section to bump the last component of the app
    version (for example `0.1.5` to `0.1.6`).
 6. Click **Build Selected**.
+
+## Compression
+
+The Compression option decides how Unity stores the player data, and is passed to the
+build together with the Development Build option, so the two can be combined freely.
+
+- **None** adds nothing. Desktop player data is then not compressed at all, while
+  Android falls back to Unity's own ZIP compression.
+- **LZ4** is fast to build and meant for test builds.
+- **LZ4HC** makes the smallest builds and takes longer to build, meant for releases.
+  This is the default, also for settings saved before the option existed.
+
+It is lossless. The data is decompressed in chunks as the player reads it.
+
+WebGL ignores the option. Unity always packs the data the same way there, so the LZ4
+options make no difference, and compresses the download with Brotli or Gzip on top. That
+is set under **Player Settings > Publishing Settings > Compression Format**.
 
 ## Reading the results
 

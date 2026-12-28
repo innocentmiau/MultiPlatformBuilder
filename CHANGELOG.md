@@ -5,6 +5,16 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0] - 2026-12-28
+
+### Added
+
+- A **Compression** setting next to **Development Build**, with **None**, **LZ4** (fast to build, for test builds) and **LZ4HC** (smallest, slower to build, for releases). It works with and without **Development Build**. It is not passed to WebGL builds, where it makes no difference: Unity always packs the data the same way there, and the download is compressed with the Brotli or Gzip option in Player Settings.
+
+### Changed
+
+- Builds are now compressed with LZ4HC by default, including in projects whose settings were saved by an earlier version. Player data was never compressed on desktop before, which made builds with many uncompressed textures far larger than they had to be. Set **Compression** to **None** to build the way earlier versions did.
+
 ## [1.10.0] - 2026-09-04
 
 ### Added

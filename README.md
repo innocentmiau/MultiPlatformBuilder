@@ -7,6 +7,7 @@ platform**.
 - Platform checkboxes that only enable platforms whose build module is installed
 - Windows, Linux, macOS, WebGL and Android
 - Customizable folder-name templates with `%VERSION%`, `%PLATFORM%` and `%PRODUCT%` placeholders
+- LZ4 or LZ4HC build compression, on by default
 - Per-build results with total size and duration
 - Build report showing which assets take up space, with one tab per platform
 - Folder drill-down to find which part of the project weighs the most
@@ -65,6 +66,22 @@ You may also costumize the tool as you see fit:
    resolved output path for each selected platform.
 4. Click **Build Selected** and wait for the builds to finish. Each result shows
    status, size and duration, with a **Reveal** button to open the output folder.
+
+## Compression
+
+**Compression** sits next to **Development Build** and decides how the player data
+is stored. It is lossless, and works with development builds too.
+
+- **None**: no LZ4 compression, which makes the largest desktop builds.
+- **LZ4**: fast to build, for test builds.
+- **LZ4HC**: smallest, slower to build, for releases. This is the default.
+
+On Android, **None** means Unity's own ZIP compression, which can come out slightly
+smaller than LZ4HC but is slower to load.
+
+WebGL ignores this setting, since the LZ4 options make no difference there. The
+download is compressed with Brotli or Gzip instead, under **Player Settings >
+Publishing Settings > Compression Format**.
 
 ## Accurate builds and WebGL
 

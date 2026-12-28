@@ -16,6 +16,26 @@ namespace MultiPlatformBuilder
         public static string[] EnabledScenePaths() =>
             EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
 
+        /// <summary>
+        /// Turns the Development Build and Compression settings into the options BuildPlayer takes.
+        /// </summary>
+        /// <param name="settings">The settings to read.</param>
+        /// <param name="platform">The platform that is going to be built.</param>
+        /// <returns>The combined flags, without any compression for WebGL.</returns>
+        public static BuildOptions ResolveBuildOptions(MultiPlatformBuilderSettings settings, BuildPlatformDefinition platform)
+        {
+            BuildOptions options = settings.DevelopmentBuild ? BuildOptions.Development : BuildOptions.None;
+
+            // The LZ4 options change nothing on WebGL. Unity always packs the data there the same way, and its own
+            // Build window hides the choice. The download is compressed with Brotli or Gzip, set in Player Settings.
+            if (platform.Target == BuildTarget.WebGL) return options;
+
+            if (settings.Compression == BuildCompressionMode.LZ4) options |= BuildOptions.CompressWithLz4;
+            if (settings.Compression == BuildCompressionMode.LZ4HC) options |= BuildOptions.CompressWithLz4HC;
+
+            return options;
+        }
+
         public static BuildReportPlatformEntry BuildPlatform(MultiPlatformBuilderSettings settings, BuildPlatformDefinition platform, string outputPath)
         {
             string platformFolder = BuildPathResolver.ResolvePlatformFolderPath(settings, platform);
@@ -29,7 +49,7 @@ namespace MultiPlatformBuilder
                 locationPathName = outputPath,
                 target = platform.Target,
                 targetGroup = platform.Group,
-                options = settings.DevelopmentBuild ? BuildOptions.Development : BuildOptions.None
+                options = ResolveBuildOptions(settings, platform)
             };
 
             // When Switch Platform Per Build is off the active build target is left untouched

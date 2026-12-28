@@ -14,6 +14,9 @@ namespace MultiPlatformBuilder
         [SerializeField] private string platformFolderTemplate = "Build_v%VERSION%_%PLATFORM%";
         [SerializeField] private string executableNameTemplate = "%PRODUCT%";
         [SerializeField] private bool developmentBuild = false;
+        // Unity leaves a field at its initializer when the saved file has no value for it, so settings
+        // saved before this existed load as LZ4HC too and not as the first value of the enum.
+        [SerializeField] private BuildCompressionMode compression = BuildCompressionMode.LZ4HC;
         [SerializeField] private bool cleanPlatformFolder = true;
         [SerializeField] private bool abortOnFailure = true;
         [SerializeField] private bool revealWhenDone = false;
@@ -28,6 +31,7 @@ namespace MultiPlatformBuilder
         public string PlatformFolderTemplate { get => platformFolderTemplate; set => platformFolderTemplate = value; }
         public string ExecutableNameTemplate { get => executableNameTemplate; set => executableNameTemplate = value; }
         public bool DevelopmentBuild { get => developmentBuild; set => developmentBuild = value; }
+        public BuildCompressionMode Compression { get => compression; set => compression = value; }
         public bool CleanPlatformFolder { get => cleanPlatformFolder; set => cleanPlatformFolder = value; }
         public bool AbortOnFailure { get => abortOnFailure; set => abortOnFailure = value; }
         public bool RevealWhenDone { get => revealWhenDone; set => revealWhenDone = value; }

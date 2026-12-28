@@ -123,7 +123,7 @@ namespace MultiPlatformBuilder
                 EditorGUILayout.LabelField($"Turn on Switch platform per build to also build {BuildPlatformCatalog.SwitchOnlyPlatformNames()}.", EditorStyles.miniLabel);
         }
 
-        // Every control below goes through these two. The window assigns its settings on
+        // Every control below goes through these three. The window assigns its settings on
         // every repaint, so recording an undo step unconditionally would push one per frame
         // and bury the rest of the editor's history. Recording only when the value actually
         // changed, and before the caller assigns it, is what makes one edit one Ctrl+Z.
@@ -138,6 +138,14 @@ namespace MultiPlatformBuilder
         private static string UndoableTextField(MultiPlatformBuilderSettings settings, string label, string current, string change)
         {
             string next = EditorGUILayout.TextField(label, current);
+            if (next != current) Undo.RecordObject(settings, change);
+
+            return next;
+        }
+
+        private static BuildCompressionMode UndoableCompressionPopup(MultiPlatformBuilderSettings settings, GUIContent content, BuildCompressionMode current, string change)
+        {
+            BuildCompressionMode next = (BuildCompressionMode)EditorGUILayout.EnumPopup(content, current);
             if (next != current) Undo.RecordObject(settings, change);
 
             return next;
@@ -163,6 +171,7 @@ namespace MultiPlatformBuilder
         {
             BuildUi.Header("Options", BuildIcons.First("Settings", "_Popup"));
             settings.DevelopmentBuild = UndoableToggle(settings, new GUIContent("Development Build"), settings.DevelopmentBuild, "Change Development Build");
+            settings.Compression = UndoableCompressionPopup(settings, new GUIContent("Compression", "None: no LZ4 compression, the largest desktop builds.\nLZ4: fast to build, for test builds.\nLZ4HC: smallest, slower to build, for releases.\n\nNot used for WebGL, which has its own Brotli or Gzip compression in Player Settings."), settings.Compression, "Change Compression");
             settings.CleanPlatformFolder = UndoableToggle(settings, new GUIContent("Clean Before Build", "Deletes only this platform's output folder before building it, other platform folders are untouched."), settings.CleanPlatformFolder, "Change Clean Before Build");
             settings.AbortOnFailure = UndoableToggle(settings, new GUIContent("Abort On Failure"), settings.AbortOnFailure, "Change Abort On Failure");
             settings.RevealWhenDone = UndoableToggle(settings, new GUIContent("Reveal When Done"), settings.RevealWhenDone, "Change Reveal When Done");
